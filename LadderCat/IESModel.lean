@@ -1,6 +1,7 @@
 import LadderCat.IES
 import LadderCat.Convertible
 import LadderCat.Reach
+import LadderCat.Modes
 
 /-!
 # A concrete model of the IES fragment, and the ladder interpreted in it
@@ -133,23 +134,6 @@ def ladderOps : OperationRealisation ladderIES where
   state_isStateOf _ := .st _
 
 /-! ## Tying operation to design -/
-
-/-- A mode is *supported* when the assembly it corresponds to meets the requirement that
-concerns it, and exists (is realisable). Stowed has no mode-specific requirement. -/
-def Mode.Holds (D : ConvertibleDesign) (R : ConvertibleReq) : Mode → Prop
-  | .stowed => True
-  | .extended =>
-      Satisfies (Conv.fine D) (Asm.halves.expand Comp.decomp) (Slide.req R.minOverlap) ∧
-      Realisable (Conv.fine D) (Asm.extensionClosed.expand Comp.decomp)
-  | .aFrame =>
-      Satisfies (Conv.fine D) (Asm.halves.expand Comp.decomp) (Hinge.req R.minAngle R.maxAngle) ∧
-      Realisable (Conv.fine D) (Asm.aframeClosed.expand Comp.decomp)
-
-theorem modes_hold_D0 (m : Mode) : Mode.Holds D0 R0 m := by
-  cases m
-  · trivial
-  · exact ⟨D0_satisfies.2, D0_realisable.2⟩
-  · exact ⟨D0_satisfies.1, D0_realisable.1⟩
 
 /-- The state individuals of the realised operation: a state is only ever in a supported
 mode, and every state is a part of the ladder, which is an `Entity`. -/

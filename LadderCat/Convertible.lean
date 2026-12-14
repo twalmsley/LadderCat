@@ -16,6 +16,8 @@ structure ConvertibleReq where
   minOverlap : ℕ
   minAngle : ℕ
   maxAngle : ℕ
+  /-- Longest permitted stowed (fully nested) length, mm. -/
+  maxStowed : ℕ
 
 /-- Both mode requirements hold of the fully decomposed assemblies. -/
 def ConvertibleDesign.Satisfies (D : ConvertibleDesign) (R : ConvertibleReq) : Prop :=
@@ -31,7 +33,7 @@ theorem ConvertibleDesign.satisfies_of_arith (D : ConvertibleDesign) (R : Conver
   ⟨Slide.fine_satisfies _ _ hs, Hinge.fine_satisfies _ _ _ hh⟩
 
 def D0 : ConvertibleDesign := ⟨Slide.s0, Hinge.h0⟩
-def R0 : ConvertibleReq := ⟨Slide.minOverlap, Hinge.minAngle, Hinge.maxAngle⟩
+def R0 : ConvertibleReq := ⟨Slide.minOverlap, Hinge.minAngle, Hinge.maxAngle, 2500⟩
 
 theorem D0_satisfies : D0.Satisfies R0 :=
   D0.satisfies_of_arith R0 Slide.s0_arith Hinge.h0_arith
