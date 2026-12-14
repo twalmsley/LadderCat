@@ -1,5 +1,6 @@
 import LadderCat.IES
 import LadderCat.Convertible
+import LadderCat.Reach
 
 /-!
 # A concrete model of the IES fragment, and the ladder interpreted in it
@@ -166,5 +167,12 @@ theorem move_conform {c c' : Cfg} {a : Act} (h : Move c a c') (hs : Safe c) :
     Safe c' ∧ ladderIES.isStateOf (ladderOps.stateOfCfg c') ladderOps.ladder ∧
       Mode.Holds D0 R0 c'.mode :=
   ⟨h.safe_preserved hs, ladderOps.state_isStateOf c', modes_hold_D0 c'.mode⟩
+
+/-- Every configuration the ladder can ever be in (reachable from the initial one) is a safe
+state of the ladder, in a supported mode. -/
+theorem reachable_conform {c : Cfg} (h : Reach c) :
+    Safe c ∧ ladderIES.isStateOf (ladderOps.stateOfCfg c) ladderOps.ladder ∧
+      Mode.Holds D0 R0 c.mode :=
+  ⟨h.safe, ladderOps.state_isStateOf c, modes_hold_D0 c.mode⟩
 
 end LadderCat

@@ -15,3 +15,5 @@ import LadderCat.ProcessCat
 import LadderCat.Operation
 import LadderCat.IES
 import LadderCat.IESModel
+import LadderCat.Galois
+import LadderCat.Reach

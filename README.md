@@ -48,6 +48,8 @@ hypotheses so the trust boundary stays visible.
 | `Process` | multiset stock, `Step`, `Plan`, `Asm.bom`, `bom_expand`, `decomp_bom` | non-cartesian resource model; BOM as a fold that commutes with decomposition |
 | `ProcessCat` | `Res` monoidal preorder, `lenFunctor`, `bomAlg`, `bom_eq_fold`, `totalLenHom`, `half_plan_morphism` | resource theory as Mathlib `MonoidalCategory`; length a monoidal functor; BOM a `WAlg` homomorphism |
 | `Operation` | `Cfg`, `Move`, `Safe` | transition system; invariant preservation |
+| `Galois` | `polarity_gc`, `mem_reqsOf_singleton`, `Asm.residual_gc`, `Slide.contract_le_residual` | satisfaction as a polarity (always); residuation at a leaf used once: weakest contract is a right adjoint |
+| `Reach` | `Reach`, `Reach.safe`, `reach_iff` | safety on reachable configurations; exact decidable characterisation of the reachable set |
 | `IES` | `IESFragment`, `KindInterp(.toFunctor)`, `kindAlg`, `PartsFidelity`, `OperationRealisation` | semantic target: kinds ↦ classes (functor of thin categories), assemblies ↦ part individuals, configurations ↦ `State`s |
 | `IESModel` | `ladderIES`, `ladderKinds`, `innerHalfParts`, `ladderOps`, `Mode.Holds`, `modes_hold_D0`, `move_conform` | a concrete finite model of the fragment (axioms consistent); ties each operating mode to the assembly and requirement that support it |
 
@@ -66,10 +68,12 @@ sits at the lowest level; the contracts at the coarse level compose to the requi
 - IES fragment is minimal: no events, powertypes, periods of time or 4D bounding states; the
   concrete model covers the inner half's parts only.
 - `Mode.Holds .stowed` is `True` (no mode-specific requirement yet).
-- Galois connection between requirement lattice and set of designs.
 - Observability: requirements about quantities hidden by `connect` are stated on the *open*
   interface (as in `Slide.req`); a stated convention, not yet a theorem.
-- Safety invariant reachability from the initial configuration.
+- Residuals for components used more than once (the rails in a half) do not exist as adjoints
+  (`eval` is not union-preserving there); a relational/approximate treatment is open.
+- Reachability is over one ladder with abstract lock counts; physical hazards (e.g. unlocking
+  under load) are modelled only by the move guards.
 - Further decomposition levels (rail as tube + end caps + pin holes), and a hinge/spreader
   component as a real leaf with its own contract.
 
