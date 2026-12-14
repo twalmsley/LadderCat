@@ -2,8 +2,12 @@ import LadderCat.Kinds
 import LadderCat.Wiring
 import LadderCat.Behaviour
 import LadderCat.Requirement
+import LadderCat.Hierarchy
 import LadderCat.Slide
+import LadderCat.Joint
+import LadderCat.Hinge
 import LadderCat.AsBuilt
+import LadderCat.Convertible
 import LadderCat.Process
 import LadderCat.Operation
 import LadderCat.IES

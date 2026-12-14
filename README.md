@@ -18,7 +18,7 @@ hypotheses so the trust boundary stays visible.
    own lightweight, decidable definitions for the assembly operad and process category.
 4. "Checked" = structural laws proved + arithmetic over ℕ proved; physical facts as hypotheses.
 5. Sliding joint modelled with discrete pin positions, not a continuous offset.
-6. First vertical slice: extension-mode overlap. Second slice (not started): A-frame hinge/lock angle.
+6. Slice 1: extension-mode overlap (done, two levels). Slice 2: A-frame hinge/lock angle (done, two levels).
 7. Minimal IES fragment as the semantic target (checked against IES Common 5.0.x `ies-common.ttl`).
 8. Assembly = typed-port wiring operad (free syntax, `Asm`); no cospans yet.
 9. Specs are *compositional*: the same operad acts on specs and on designs; satisfaction is
@@ -38,25 +38,43 @@ hypotheses so the trust boundary stays visible.
 | `Wiring` | `PortColor`, `Mates`, `Comp`, `Asm` | free coloured operad / wiring syntax; part-whole with interfaces |
 | `Behaviour` | `Spec`, `Assign`, `Asm.eval`, `eval_mono` | a monotone (ordered) algebra over the operad |
 | `Requirement` | `Satisfies`, `Realisable`, `of_leaves` | design → spec as leafwise ≤; compositional satisfaction |
-| `Slide` | overlap requirement, contracts, design, `d0_satisfies` | slice 1, spec ↔ design |
-| `AsBuilt` | tolerance boxes, `asBuilt_satisfies` | individual-level instance of the type-level design |
-| `Process` | multiset stock, `Step`, `Plan`, `Asm.bom` | non-cartesian monoidal/resource model; BOM as fold |
+| `Hierarchy` | `Asm.expand`, `eval_expand`, `Satisfies.of_expansion` | operadic composition law; satisfaction transfers down a level |
+| `Joint` | `ladderPart_iff` | generic: a rigid rung forces both rails to the same socket value |
+| `Slide` | overlap requirement, contracts, design, `d0_fine_satisfies` | slice 1: half-ladders are *derived* from rails and rung |
+| `Hinge` | angle window, contracts, design, `h0_fine_satisfies` | slice 2, same method via `ladderPart_iff` |
+| `Convertible` | `ConvertibleDesign.satisfies_of_arith` | both modes bundled |
+| `AsBuilt` | tolerance boxes for both slices, `asBuilt_fine_satisfies`, `asBuilt_hinge_satisfies` | individual-level instance of the type-level design |
+| `Process` | multiset stock, `Step`, `Plan`, `Asm.bom`, `bom_expand`, `decomp_bom` | non-cartesian resource model; BOM as a fold that commutes with decomposition |
 | `Operation` | `Cfg`, `Move`, `Safe` | transition system; invariant preservation |
 | `IES` | `IESFragment`, `OperationRealisation` | semantic target for the views |
 
+## How hierarchy works
+
+`Asm.expand σ` substitutes an assembly for every leaf. `eval_expand` says evaluating the
+expansion equals evaluating the original with each leaf replaced by its decomposition's
+evaluation. So a coarse design behaviour is *defined* as the behaviour of the fine assembly
+(`Asm.coarsen`); the half-ladder's behaviour (both rails at the same pin) is proved from the
+rails and rung (`halfIn_iff`, via `ladderPart_iff`), not assumed. The arithmetic obligation
+sits at the lowest level; the contracts at the coarse level compose to the requirement, and
+`Satisfies.of_expansion` carries the result down.
+
 ## Not done yet (roadmap)
 
-- Hierarchical decomposition: show `innerHalf` as an `Asm` of rails and rungs whose evaluated
-  behaviour refines the leaf contract.
+- Identify the physical rails across modes: one rail with both a slide and a hinge port.
+  Currently each mode uses its own component views (`innerHalf`/`outerHalf` vs
+  `frontHalf`/`rearHalf`), with the justification that joints are properties of states.
+  `ladderPart` is generic only in one port colour; a two-port version needs a longer
+  rot/swap trace (searchable by BFS).
 - Unify the process side with the operad: `Asm.bom` as an operad-algebra map into the
   multiset monoid; functor from the plan category into a Mathlib `MonoidalCategory`.
-- Interpret `ProductKind` and `Asm` into `IESFragment` (functor-like), and the slide model
-  into IES states.
+- Interpret `ProductKind` and `Asm` into `IESFragment` (functor-like), and the slide and hinge
+  models into IES states. Tie `Cfg` modes to the two mode assemblies.
 - Galois connection between requirement lattice and set of designs.
-- Slice 2: A-frame hinge and lock angle.
 - Observability: requirements about quantities hidden by `connect` are stated on the *open*
   interface (as in `Slide.req`); a stated convention, not yet a theorem.
 - Safety invariant reachability from the initial configuration.
+- Further decomposition levels (rail as tube + end caps + pin holes), and a hinge/spreader
+  component as a real leaf with its own contract.
 
 ## Build
 

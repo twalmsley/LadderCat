@@ -68,8 +68,8 @@ theorem plan_conserves {s t : Stock} (h : Plan s t) : s.totalLen = t.totalLen :=
 
 /-- Invented dimensions of primitive components. -/
 def Comp.bom : Comp → Stock
-  | .innerHalf | .outerHalf => 0
-  | .rail => {.rail 2400}
+  | .innerHalf | .outerHalf | .frontHalf | .rearHalf => {.rail 2400, .rail 2400, .rung 400}
+  | .rail | .railIn | .railOut | .railFront | .railRear => {.rail 2400}
   | .rung => {.rung 400}
 
 def Asm.bom : {i : Iface} → Asm i → Stock
@@ -78,6 +78,21 @@ def Asm.bom : {i : Iface} → Asm i → Stock
   | _, .connect _ s => s.bom
   | _, .swap s => s.bom
   | _, .rot s => s.bom
+
+/-- The bill of parts is unchanged by decomposition: it is a homomorphism of the wiring
+generators, so expanding leaves into assemblies with the same parts preserves it. -/
+theorem Asm.bom_expand (σ : (c : Comp) → Asm c.ports) (h : ∀ c, (σ c).bom = c.bom)
+    {i : Iface} (t : Asm i) : (t.expand σ).bom = t.bom := by
+  induction t with
+  | leaf c => exact h c
+  | par s t ihs iht => simp only [Asm.expand, Asm.bom, ihs, iht]
+  | connect _ s ih => simp only [Asm.expand, Asm.bom, ih]
+  | swap s ih => simp only [Asm.expand, Asm.bom, ih]
+  | rot s ih => simp only [Asm.expand, Asm.bom, ih]
+
+/-- The standard decomposition (halves into rails and rung) preserves the bill of parts. -/
+theorem decomp_bom (c : Comp) : (Comp.decomp c).bom = c.bom := by
+  cases c <;> decide
 
 /-- Raw stock: one 6000 mm tube for the rails and one 450 mm tube for the rung. -/
 def rawStock : Stock := {.tube 6000, .tube 450}
