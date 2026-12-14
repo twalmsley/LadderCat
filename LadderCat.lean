@@ -9,6 +9,8 @@ import LadderCat.Slide
 import LadderCat.Hinge
 import LadderCat.AsBuilt
 import LadderCat.Convertible
+import LadderCat.Algebra
 import LadderCat.Process
+import LadderCat.ProcessCat
 import LadderCat.Operation
 import LadderCat.IES
