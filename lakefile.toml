@@ -1,0 +1,11 @@
+name = "ladder-cat"
+version = "0.1.0"
+defaultTargets = ["LadderCat"]
+
+[[lean_lib]]
+name = "LadderCat"
+
+[[require]]
+name = "mathlib"
+scope = "leanprover-community"
+rev = "e1545ebed97594477bbd88b2fe948ffce56e5af2"
