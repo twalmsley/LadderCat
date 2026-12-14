@@ -1,4 +1,3 @@
-import LadderCat.Slide
 import LadderCat.Hinge
 
 /-!
@@ -18,21 +17,22 @@ structure Tol where
 
 def Tol.Mem (t : Tol) (x : ℕ) : Prop := t.lo ≤ x ∧ x ≤ t.hi
 
-/-- A slide design with tolerance boxes on the dimensions that matter. -/
+/-! ## Sliding joint -/
+
 structure TolSlideDesign where
   halfLen : Tol
   pitch : Tol
   holes : ℕ
 
-/-- A measured individual ladder (serial-number level). -/
-structure Measured where
+/-- Measured sliding-joint dimensions of an individual ladder. -/
+structure MeasuredSlide where
   halfLen : ℕ
   pitch : ℕ
 
-def TolSlideDesign.Conforms (d : TolSlideDesign) (x : Measured) : Prop :=
+def TolSlideDesign.Conforms (d : TolSlideDesign) (x : MeasuredSlide) : Prop :=
   d.halfLen.Mem x.halfLen ∧ d.pitch.Mem x.pitch
 
-def Measured.toDesign (d : TolSlideDesign) (x : Measured) : SlideDesign :=
+def MeasuredSlide.toDesign (d : TolSlideDesign) (x : MeasuredSlide) : SlideDesign :=
   { halfLen := x.halfLen, pitch := x.pitch, holes := d.holes }
 
 /-- Worst corner: shortest halves, largest pitch, last pin hole. -/
@@ -40,32 +40,18 @@ def TolSlideDesign.WorstCaseOK (d : TolSlideDesign) (m : ℕ) : Prop :=
   m + (d.holes - 1) * d.pitch.hi ≤ d.halfLen.lo
 
 theorem overlap_conformant (d : TolSlideDesign) (m : ℕ) (hw : d.WorstCaseOK m)
-    (x : Measured) (hc : d.Conforms x) :
+    (x : MeasuredSlide) (hc : d.Conforms x) :
     ∀ k < d.holes, m ≤ (x.toDesign d).overlapAt k := by
   intro k hk
   obtain ⟨⟨hL, _⟩, _, hp⟩ := hc
   have h1 : k * x.pitch ≤ (d.holes - 1) * d.pitch.hi :=
     Nat.mul_le_mul (by omega) hp
   unfold TolSlideDesign.WorstCaseOK at hw
-  unfold SlideDesign.overlapAt Measured.toDesign
+  unfold SlideDesign.overlapAt MeasuredSlide.toDesign
   simp only
   omega
 
-/-- **As-built theorem.** A worst-case-checked design makes every conformant individual
-satisfy the requirement. -/
-theorem asBuilt_satisfies (d : TolSlideDesign) (m : ℕ) (hw : d.WorstCaseOK m)
-    (x : Measured) (hc : d.Conforms x) :
-    Satisfies (Slide.behaviour (x.toDesign d)) Slide.extension (Slide.req m) :=
-  Slide.design_satisfies _ m (overlap_conformant d m hw x hc)
-
-/-- The same conclusion at the fine level: the fully decomposed as-built assembly (halves
-expanded into rails and rungs) satisfies the requirement. -/
-theorem asBuilt_fine_satisfies (d : TolSlideDesign) (m : ℕ) (hw : d.WorstCaseOK m)
-    (x : Measured) (hc : d.Conforms x) :
-    Satisfies (Slide.fine (x.toDesign d)) (Slide.extension.expand Comp.decomp) (Slide.req m) :=
-  Slide.fine_satisfies _ m (overlap_conformant d m hw x hc)
-
-/-! ## Slice 2: hinge angle -/
+/-! ## Hinge -/
 
 structure TolHingeDesign where
   firstAngle : Tol
@@ -98,23 +84,46 @@ theorem angle_conformant (d : TolHingeDesign) (lo hi : ℕ) (hw : d.WorstCaseOK 
   simp only
   omega
 
-/-- **As-built theorem, slice 2.** -/
-theorem asBuilt_hinge_satisfies (d : TolHingeDesign) (lo hi : ℕ) (hw : d.WorstCaseOK lo hi)
-    (x : MeasuredHinge) (hc : d.Conforms x) :
-    Satisfies (Hinge.fine (x.toDesign d)) (Hinge.aframe.expand Comp.decomp) (Hinge.req lo hi) :=
-  Hinge.fine_satisfies _ lo hi (angle_conformant d lo hi hw x hc)
+/-! ## The whole individual -/
 
-def th0 : TolHingeDesign := { firstAngle := ⟨23, 25⟩, step := ⟨5, 7⟩, detents := 3 }
+/-- Tolerance-bearing design of the convertible ladder. -/
+structure TolConvertible where
+  slide : TolSlideDesign
+  hinge : TolHingeDesign
 
-theorem th0_worst : th0.WorstCaseOK 20 40 := by
-  unfold TolHingeDesign.WorstCaseOK
-  decide
+/-- One physical ladder, as measured. -/
+structure MeasuredLadder where
+  slide : MeasuredSlide
+  hinge : MeasuredHinge
+
+def TolConvertible.Conforms (d : TolConvertible) (x : MeasuredLadder) : Prop :=
+  d.slide.Conforms x.slide ∧ d.hinge.Conforms x.hinge
+
+/-- The individual's actual design values. -/
+def MeasuredLadder.toDesign (d : TolConvertible) (x : MeasuredLadder) : ConvertibleDesign :=
+  ⟨x.slide.toDesign d.slide, x.hinge.toDesign d.hinge⟩
+
+/-- **As-built theorem.** If the tolerance box passes the worst-case check for both modes,
+every conformant individual satisfies both mode requirements, at the fully decomposed level. -/
+theorem asBuilt_satisfies (d : TolConvertible) (m lo hi : ℕ)
+    (hs : d.slide.WorstCaseOK m) (hh : d.hinge.WorstCaseOK lo hi)
+    (x : MeasuredLadder) (hc : d.Conforms x) :
+    Satisfies (Conv.fine (x.toDesign d)) (Asm.halves.expand Comp.decomp) (Slide.req m) ∧
+    Satisfies (Conv.fine (x.toDesign d)) (Asm.halves.expand Comp.decomp) (Hinge.req lo hi) :=
+  ⟨Slide.fine_satisfies _ m (overlap_conformant d.slide m hs x.slide hc.1),
+   Hinge.fine_satisfies _ lo hi (angle_conformant d.hinge lo hi hh x.hinge hc.2)⟩
 
 /-- Invented tolerances for the concrete design. -/
-def td0 : TolSlideDesign := { halfLen := ⟨2390, 2410⟩, pitch := ⟨299, 301⟩, holes := 6 }
+def td0 : TolConvertible :=
+  { slide := { halfLen := ⟨2390, 2410⟩, pitch := ⟨299, 301⟩, holes := 6 }
+    hinge := { firstAngle := ⟨23, 25⟩, step := ⟨5, 7⟩, detents := 3 } }
 
-theorem td0_worst : td0.WorstCaseOK 500 := by
-  unfold TolSlideDesign.WorstCaseOK
+theorem td0_slide_worst : td0.slide.WorstCaseOK Slide.minOverlap := by
+  unfold TolSlideDesign.WorstCaseOK Slide.minOverlap
+  decide
+
+theorem td0_hinge_worst : td0.hinge.WorstCaseOK Hinge.minAngle Hinge.maxAngle := by
+  unfold TolHingeDesign.WorstCaseOK Hinge.minAngle Hinge.maxAngle
   decide
 
 end LadderCat

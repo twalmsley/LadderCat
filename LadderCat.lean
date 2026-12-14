@@ -3,8 +3,9 @@ import LadderCat.Wiring
 import LadderCat.Behaviour
 import LadderCat.Requirement
 import LadderCat.Hierarchy
-import LadderCat.Slide
 import LadderCat.Joint
+import LadderCat.Design
+import LadderCat.Slide
 import LadderCat.Hinge
 import LadderCat.AsBuilt
 import LadderCat.Convertible

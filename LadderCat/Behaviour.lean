@@ -16,14 +16,28 @@ this *same* algebra; they differ only in how leaves are assigned. Satisfaction i
 inclusion, and because every operation is monotone the check composes (`eval_mono`).
 This is the "design → spec is a morphism of algebras, leafwise ≤" idea in executable form.
 
-For now every port carries a natural number (millimetres) so that "mated ports agree" is
-equality; `PortVal` is the single place to refine that later.
+Ports carry natural numbers (millimetres, degrees). The rung sockets and rung ends carry a
+*pair* `(pin index, detent index)`, the rail's configuration, so that a rigid rung forces both
+rails of a half into the same configuration for both joints at once. `Agree` says what "mated"
+means for each mating pair of colours (equality).
 -/
 
 namespace LadderCat
 
 /-- What flows through a port of a given colour. -/
-abbrev PortVal (_ : PortColor) : Type := ℕ
+abbrev PortVal : PortColor → Type
+  | .rungSocket | .rungEnd => ℕ × ℕ
+  | _ => ℕ
+
+/-- Mated ports carry equal values. -/
+def Agree : (a b : PortColor) → PortVal a → PortVal b → Prop
+  | .slideIn, .slideOut, x, y => x = y
+  | .slideOut, .slideIn, x, y => x = y
+  | .hingeFront, .hingeRear, x, y => x = y
+  | .hingeRear, .hingeFront, x, y => x = y
+  | .rungSocket, .rungEnd, x, y => x = y
+  | .rungEnd, .rungSocket, x, y => x = y
+  | _, _, _, _ => False
 
 /-- Tuples of port values for an interface. -/
 abbrev Vals : Iface → Type
@@ -43,7 +57,7 @@ def par {i j : Iface} (S : Spec i) (T : Spec j) : Spec (i ++ j) :=
   {v | (Vals.split i j v).1 ∈ S ∧ (Vals.split i j v).2 ∈ T}
 
 def connect {a b : PortColor} {r : Iface} (S : Spec (a :: b :: r)) : Spec r :=
-  {v | ∃ x : ℕ, (x, x, v) ∈ S}
+  {v | ∃ x y, Agree a b x y ∧ (x, y, v) ∈ S}
 
 def swap {a b : PortColor} {r : Iface} (S : Spec (a :: b :: r)) : Spec (b :: a :: r) :=
   {v | (v.2.1, v.1, v.2.2) ∈ S}
@@ -57,7 +71,7 @@ theorem par_mono {i j : Iface} {S S' : Spec i} {T T' : Spec j} (hS : S ≤ S') (
 
 theorem connect_mono {a b : PortColor} {r : Iface} {S S' : Spec (a :: b :: r)} (h : S ≤ S') :
     connect S ≤ connect S' :=
-  fun _ ⟨x, hx⟩ => ⟨x, h hx⟩
+  fun _ ⟨x, y, hxy, hx⟩ => ⟨x, y, hxy, h hx⟩
 
 theorem swap_mono {a b : PortColor} {r : Iface} {S S' : Spec (a :: b :: r)} (h : S ≤ S') :
     swap S ≤ swap S' :=

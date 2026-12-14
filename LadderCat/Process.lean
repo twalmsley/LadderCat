@@ -68,8 +68,8 @@ theorem plan_conserves {s t : Stock} (h : Plan s t) : s.totalLen = t.totalLen :=
 
 /-- Invented dimensions of primitive components. -/
 def Comp.bom : Comp → Stock
-  | .innerHalf | .outerHalf | .frontHalf | .rearHalf => {.rail 2400, .rail 2400, .rung 400}
-  | .rail | .railIn | .railOut | .railFront | .railRear => {.rail 2400}
+  | .innerHalf | .outerHalf => {.rail 2400, .rail 2400, .rung 400}
+  | .railIn | .railOut => {.rail 2400}
   | .rung => {.rung 400}
 
 def Asm.bom : {i : Iface} → Asm i → Stock
@@ -94,17 +94,21 @@ theorem Asm.bom_expand (σ : (c : Comp) → Asm c.ports) (h : ∀ c, (σ c).bom 
 theorem decomp_bom (c : Comp) : (Comp.decomp c).bom = c.bom := by
   cases c <;> decide
 
+/-- The whole ladder's bill of parts (both halves), before and after decomposition. -/
+theorem halves_bom_stable : (Asm.halves.expand Comp.decomp).bom = Asm.halves.bom :=
+  Asm.bom_expand Comp.decomp decomp_bom _
+
 /-- Raw stock: one 6000 mm tube for the rails and one 450 mm tube for the rung. -/
 def rawStock : Stock := {.tube 6000, .tube 450}
 
-theorem frame_bom : Asm.frame.bom = ({.rung 400, .rail 2400, .rail 2400} : Stock) := by
+theorem half_bom : Asm.halfIn.bom = ({.rung 400, .rail 2400, .rail 2400} : Stock) := by
   decide
 
 /-- Stock after the concrete plan below. -/
 def finalStock : Stock := {.rung 400, .offcut 50, .rail 2400, .rail 2400, .offcut 1200}
 
 /-- A concrete plan: cut two rails from the long tube and a rung from the short one. -/
-theorem plan_for_frame : Plan rawStock finalStock := by
+theorem plan_for_half : Plan rawStock finalStock := by
   have s1 : Step rawStock {.rail 2400, .offcut 3600, .tube 450} :=
     .cut {.tube 450} (.tubeRail 6000 2400 (by decide)) (by decide) (by decide)
   have s2 : Step {.rail 2400, .offcut 3600, .tube 450}
@@ -117,6 +121,6 @@ theorem plan_for_frame : Plan rawStock finalStock := by
 
 /-- **Process-plan theorem (for this slice).** The plan's output covers the design's bill of
 parts; the difference is offcuts. -/
-theorem plan_covers_bom : Asm.frame.bom ≤ finalStock := by decide
+theorem plan_covers_bom : Asm.halfIn.bom ≤ finalStock := by decide
 
 end LadderCat
