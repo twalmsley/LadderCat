@@ -44,9 +44,12 @@ hypotheses so the trust boundary stays visible.
 | `Hinge` | angle window, contracts, design, `h0_fine_satisfies` | slice 2, same method via `ladderPart_iff` |
 | `Convertible` | `ConvertibleDesign.satisfies_of_arith` | both modes bundled |
 | `AsBuilt` | tolerance boxes for both slices, `asBuilt_fine_satisfies`, `asBuilt_hinge_satisfies` | individual-level instance of the type-level design |
+| `Algebra` | `WAlg`, `Asm.fold`, `WAlg.Hom`, `eq_fold`, `map_fold` | operad algebras; `Asm` is initial (universal property); evaluation, BOM, length are all folds |
 | `Process` | multiset stock, `Step`, `Plan`, `Asm.bom`, `bom_expand`, `decomp_bom` | non-cartesian resource model; BOM as a fold that commutes with decomposition |
+| `ProcessCat` | `Res` monoidal preorder, `lenFunctor`, `bomAlg`, `bom_eq_fold`, `totalLenHom`, `half_plan_morphism` | resource theory as Mathlib `MonoidalCategory`; length a monoidal functor; BOM a `WAlg` homomorphism |
 | `Operation` | `Cfg`, `Move`, `Safe` | transition system; invariant preservation |
-| `IES` | `IESFragment`, `OperationRealisation` | semantic target for the views |
+| `IES` | `IESFragment`, `KindInterp(.toFunctor)`, `kindAlg`, `PartsFidelity`, `OperationRealisation` | semantic target: kinds ↦ classes (functor of thin categories), assemblies ↦ part individuals, configurations ↦ `State`s |
+| `IESModel` | `ladderIES`, `ladderKinds`, `innerHalfParts`, `ladderOps`, `Mode.Holds`, `modes_hold_D0`, `move_conform` | a concrete finite model of the fragment (axioms consistent); ties each operating mode to the assembly and requirement that support it |
 
 ## How hierarchy works
 
@@ -60,15 +63,9 @@ sits at the lowest level; the contracts at the coarse level compose to the requi
 
 ## Not done yet (roadmap)
 
-- Identify the physical rails across modes: one rail with both a slide and a hinge port.
-  Currently each mode uses its own component views (`innerHalf`/`outerHalf` vs
-  `frontHalf`/`rearHalf`), with the justification that joints are properties of states.
-  `ladderPart` is generic only in one port colour; a two-port version needs a longer
-  rot/swap trace (searchable by BFS).
-- Unify the process side with the operad: `Asm.bom` as an operad-algebra map into the
-  multiset monoid; functor from the plan category into a Mathlib `MonoidalCategory`.
-- Interpret `ProductKind` and `Asm` into `IESFragment` (functor-like), and the slide and hinge
-  models into IES states. Tie `Cfg` modes to the two mode assemblies.
+- IES fragment is minimal: no events, powertypes, periods of time or 4D bounding states; the
+  concrete model covers the inner half's parts only.
+- `Mode.Holds .stowed` is `True` (no mode-specific requirement yet).
 - Galois connection between requirement lattice and set of designs.
 - Observability: requirements about quantities hidden by `connect` are stated on the *open*
   interface (as in `Slide.req`); a stated convention, not yet a theorem.
