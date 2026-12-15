@@ -18,11 +18,15 @@ structure ConvertibleReq where
   maxAngle : ℕ
   /-- Longest permitted stowed (fully nested) length, mm. -/
   maxStowed : ℕ
+  /-- Largest hinge angle that counts as folded flat, degrees. -/
+  maxFold : ℕ
 
-/-- Both mode requirements hold of the fully decomposed assemblies. -/
+/-- Each mode's open-interface requirement holds of the fully decomposed assembly, under that
+mode's configurations. -/
 def ConvertibleDesign.Satisfies (D : ConvertibleDesign) (R : ConvertibleReq) : Prop :=
-  LadderCat.Satisfies (Conv.fine D) (Asm.halves.expand Comp.decomp) (Slide.req R.minOverlap) ∧
-  LadderCat.Satisfies (Conv.fine D) (Asm.halves.expand Comp.decomp)
+  LadderCat.Satisfies (Conv.fine D .extended) (Asm.halves.expand Comp.decomp)
+    (Slide.req R.minOverlap) ∧
+  LadderCat.Satisfies (Conv.fine D .aFrame) (Asm.halves.expand Comp.decomp)
     (Hinge.req R.minAngle R.maxAngle)
 
 /-- Both modes are checked by their arithmetic obligations only. -/
@@ -33,16 +37,17 @@ theorem ConvertibleDesign.satisfies_of_arith (D : ConvertibleDesign) (R : Conver
   ⟨Slide.fine_satisfies _ _ hs, Hinge.fine_satisfies _ _ _ hh⟩
 
 def D0 : ConvertibleDesign := ⟨Slide.s0, Hinge.h0⟩
-def R0 : ConvertibleReq := ⟨Slide.minOverlap, Hinge.minAngle, Hinge.maxAngle, 2500⟩
+def R0 : ConvertibleReq := ⟨Slide.minOverlap, Hinge.minAngle, Hinge.maxAngle, 2500, Hinge.maxFold⟩
 
 theorem D0_satisfies : D0.Satisfies R0 :=
   D0.satisfies_of_arith R0 Slide.s0_arith Hinge.h0_arith
 
-/-- The design is non-vacuous in both modes. -/
+/-- The design is non-vacuous in all three modes. -/
 theorem D0_realisable :
-    Realisable (Conv.fine D0) (Asm.extensionClosed.expand Comp.decomp) ∧
-    Realisable (Conv.fine D0) (Asm.aframeClosed.expand Comp.decomp) :=
-  ⟨Conv.realisable_extension_fine D0 (by decide) (by decide),
-   Conv.realisable_aframe_fine D0 (by decide) (by decide)⟩
+    Realisable (Conv.fine D0 .extended) (Asm.extensionClosed.expand Comp.decomp) ∧
+    Realisable (Conv.fine D0 .aFrame) (Asm.aframeClosed.expand Comp.decomp) ∧
+    Realisable (Conv.fine D0 .stowed) (Asm.stowedClosed.expand Comp.decomp) :=
+  ⟨Conv.realisable_extension_fine D0 (by decide), Conv.realisable_aframe_fine D0 (by decide),
+    Conv.realisable_stowed_fine D0⟩
 
 end LadderCat

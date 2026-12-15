@@ -214,8 +214,8 @@ contract the requirement allows, given the actual outer half. -/
 theorem contract_le_residual (D : ConvertibleDesign) (m : ℕ)
     (h : ∀ k < D.slide.holes, m ≤ D.slide.overlapAt k) :
     contract m .innerHalf ≤
-      Asm.residual (Conv.behaviour D) .innerHalf Asm.halves (req m) := by
-  refine (Asm.residual_gc (Conv.behaviour D) .innerHalf Asm.halves halves_occ_innerHalf _ _).1 ?_
+      Asm.residual (Conv.behaviour D .extended) .innerHalf Asm.halves (req m) := by
+  refine (Asm.residual_gc (Conv.behaviour D .extended) .innerHalf Asm.halves halves_occ_innerHalf _ _).1 ?_
   refine Satisfies.of_leaves (spec := contract m) ?_ (contracts_meet_req m)
   intro c
   by_cases hc : c = .innerHalf
@@ -225,8 +225,8 @@ theorem contract_le_residual (D : ConvertibleDesign) (m : ℕ)
 /-- So is the actual behaviour of the inner half. -/
 theorem innerHalf_le_residual (D : ConvertibleDesign) (m : ℕ)
     (h : ∀ k < D.slide.holes, m ≤ D.slide.overlapAt k) :
-    Conv.behaviour D .innerHalf ≤
-      Asm.residual (Conv.behaviour D) .innerHalf Asm.halves (req m) :=
+    Conv.behaviour D .extended .innerHalf ≤
+      Asm.residual (Conv.behaviour D .extended) .innerHalf Asm.halves (req m) :=
   (parts_meet_contracts D m h .innerHalf).trans (contract_le_residual D m h)
 
 end Slide

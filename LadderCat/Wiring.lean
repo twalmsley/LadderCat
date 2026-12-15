@@ -175,4 +175,15 @@ def Asm.aframeClosed : Asm [.slideIn, .slideIn, .slideOut, .slideOut] :=
   let t16 : Asm [.slideIn, .slideIn, .slideOut, .slideOut] := .rot t15
   t16
 
+/-- Stowed: the extension assembly with its hinge joints mated as well, so both joints are
+closed (halves nested and folded together). No ports remain open; everything the model says
+about it is a statement about the hidden joint values. Rails 1 and 2 of a half are forced to
+the same configuration by the rung, so which inner/outer rails are mated does not matter. -/
+def Asm.stowedClosed : Asm [] :=
+  let t0 := Asm.extensionClosed
+  let t1 : Asm [.hingeFront, .hingeRear, .hingeRear, .hingeFront] := .rot t0
+  let t2 : Asm [.hingeRear, .hingeFront] := .connect (by decide) t1
+  let t3 : Asm [.hingeFront, .hingeRear] := .swap t2
+  .connect (by decide) t3
+
 end LadderCat

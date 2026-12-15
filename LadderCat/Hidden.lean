@@ -97,6 +97,19 @@ theorem AllPorts_append (P : (a : PortColor) → PortVal a → Prop) (i j : Ifac
     rw [ih v]
     tauto
 
+/-- Conjunction of per-port predicates is checked portwise. -/
+theorem AllPorts_and (P Q : (a : PortColor) → PortVal a → Prop) (i : Iface) :
+    ∀ v : Vals i, AllPorts (fun a x => P a x ∧ Q a x) i v ↔ AllPorts P i v ∧ AllPorts Q i v := by
+  induction i with
+  | nil => intro v; simp [AllPorts]
+  | cons a i ih =>
+    intro v
+    obtain ⟨x, v⟩ := v
+    show (P a x ∧ Q a x) ∧ AllPorts (fun a x => P a x ∧ Q a x) i v ↔
+      (P a x ∧ AllPorts P i v) ∧ (Q a x ∧ AllPorts Q i v)
+    rw [ih v]
+    tauto
+
 /-- Which components an assembly actually uses. -/
 def Asm.usesB (c : Comp) : {i : Iface} → Asm i → Bool
   | _, .leaf c' => decide (c' = c)

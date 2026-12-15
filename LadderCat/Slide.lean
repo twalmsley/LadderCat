@@ -44,18 +44,18 @@ theorem contracts_meet_req (m : ℕ) : Satisfies (contract m) Asm.halves (req m)
 obligation is that every pin position gives enough overlap. -/
 theorem parts_meet_contracts (D : ConvertibleDesign) (m : ℕ)
     (h : ∀ k < D.slide.holes, m ≤ D.slide.overlapAt k) :
-    ∀ c, Conv.behaviour D c ≤ contract m c := by
+    ∀ c, Conv.behaviour D .extended c ≤ contract m c := by
   intro c
   cases c with
   | innerHalf =>
     rintro ⟨a, b, c, d, u⟩ hv
-    obtain ⟨k, hk, j, hj, h1, h2, h3, h4⟩ := (Conv.halfIn_iff D (a, b, c, d, u)).1 hv
+    obtain ⟨⟨k, j⟩, ⟨hk, hj⟩, h1, h2, h3, h4⟩ := (Conv.halfIn_iff D _ (a, b, c, d, u)).1 hv
     have := h k hk
     dsimp only at h1 h3 ⊢
     exact ⟨h1 ▸ this, h3 ▸ this⟩
   | outerHalf =>
     rintro ⟨a, b, c, d, u⟩ hv
-    obtain ⟨k, hk, j, hj, h1, h2, h3, h4⟩ := (Conv.halfOut_iff D (a, b, c, d, u)).1 hv
+    obtain ⟨⟨k, j⟩, ⟨hk, hj⟩, h1, h2, h3, h4⟩ := (Conv.halfOut_iff D _ (a, b, c, d, u)).1 hv
     have := h k hk
     dsimp only at h1 h3 ⊢
     exact ⟨h1 ▸ this, h3 ▸ this⟩
@@ -64,14 +64,14 @@ theorem parts_meet_contracts (D : ConvertibleDesign) (m : ℕ)
 /-- **Slice 1, coarse level.** -/
 theorem design_satisfies (D : ConvertibleDesign) (m : ℕ)
     (h : ∀ k < D.slide.holes, m ≤ D.slide.overlapAt k) :
-    Satisfies (Conv.behaviour D) Asm.halves (req m) :=
+    Satisfies (Conv.behaviour D .extended) Asm.halves (req m) :=
   Satisfies.of_leaves (parts_meet_contracts D m h) (contracts_meet_req m)
 
 /-- **Slice 1, fine level.** The fully decomposed assembly (two halves, each of two rails and
 a rung) satisfies the same requirement: satisfaction transfers down the hierarchy. -/
 theorem fine_satisfies (D : ConvertibleDesign) (m : ℕ)
     (h : ∀ k < D.slide.holes, m ≤ D.slide.overlapAt k) :
-    Satisfies (Conv.fine D) (Asm.halves.expand Comp.decomp) (req m) :=
+    Satisfies (Conv.fine D .extended) (Asm.halves.expand Comp.decomp) (req m) :=
   Satisfies.of_expansion (design_satisfies D m h)
 
 /-- A concrete invented slide design. -/

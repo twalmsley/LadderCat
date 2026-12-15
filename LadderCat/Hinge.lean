@@ -37,19 +37,21 @@ theorem contracts_meet_req (lo hi : ℕ) : Satisfies (contract lo hi) Asm.halves
 /-- The only arithmetic obligation: every lock detent gives an acceptable angle. -/
 theorem parts_meet_contracts (D : ConvertibleDesign) (lo hi : ℕ)
     (h : ∀ j < D.hinge.detents, Ok lo hi (D.hinge.angleAt j)) :
-    ∀ c, Conv.behaviour D c ≤ contract lo hi c := by
+    ∀ c, Conv.behaviour D .aFrame c ≤ contract lo hi c := by
   intro c
   cases c with
   | innerHalf =>
     rintro ⟨a, b, c, d, u⟩ hv
-    obtain ⟨k, hk, j, hj, h1, h2, h3, h4⟩ := (Conv.halfIn_iff D (a, b, c, d, u)).1 hv
+    obtain ⟨⟨k, j⟩, ⟨hk, hj⟩, h1, h2, h3, h4⟩ := (Conv.halfIn_iff D _ (a, b, c, d, u)).1 hv
     have := h j hj
+    rw [D.hinge.posAngle_lock hj] at h2 h4
     dsimp only at h2 h4 ⊢
     exact ⟨h2 ▸ this, h4 ▸ this⟩
   | outerHalf =>
     rintro ⟨a, b, c, d, u⟩ hv
-    obtain ⟨k, hk, j, hj, h1, h2, h3, h4⟩ := (Conv.halfOut_iff D (a, b, c, d, u)).1 hv
+    obtain ⟨⟨k, j⟩, ⟨hk, hj⟩, h1, h2, h3, h4⟩ := (Conv.halfOut_iff D _ (a, b, c, d, u)).1 hv
     have := h j hj
+    rw [D.hinge.posAngle_lock hj] at h2 h4
     dsimp only at h2 h4 ⊢
     exact ⟨h2 ▸ this, h4 ▸ this⟩
   | _ => exact fun _ _ => trivial
@@ -57,21 +59,26 @@ theorem parts_meet_contracts (D : ConvertibleDesign) (lo hi : ℕ)
 /-- **Slice 2, coarse level.** -/
 theorem design_satisfies (D : ConvertibleDesign) (lo hi : ℕ)
     (h : ∀ j < D.hinge.detents, Ok lo hi (D.hinge.angleAt j)) :
-    Satisfies (Conv.behaviour D) Asm.halves (req lo hi) :=
+    Satisfies (Conv.behaviour D .aFrame) Asm.halves (req lo hi) :=
   Satisfies.of_leaves (parts_meet_contracts D lo hi h) (contracts_meet_req lo hi)
 
 /-- **Slice 2, fine level.** -/
 theorem fine_satisfies (D : ConvertibleDesign) (lo hi : ℕ)
     (h : ∀ j < D.hinge.detents, Ok lo hi (D.hinge.angleAt j)) :
-    Satisfies (Conv.fine D) (Asm.halves.expand Comp.decomp) (req lo hi) :=
+    Satisfies (Conv.fine D .aFrame) (Asm.halves.expand Comp.decomp) (req lo hi) :=
   Satisfies.of_expansion (design_satisfies D lo hi h)
 
 /-- A concrete invented hinge design: detents at 24°, 30°, 36°. -/
-def h0 : HingeDesign := { firstAngle := 24, step := 6, detents := 3 }
+def h0 : HingeDesign := { firstAngle := 24, step := 6, detents := 3, foldAngle := 2 }
 
 /-- Invented acceptable window for the opening angle, degrees. -/
 def minAngle : ℕ := 20
 def maxAngle : ℕ := 40
+
+/-- Invented largest angle that counts as folded flat, degrees. -/
+def maxFold : ℕ := 5
+
+theorem h0_fold : h0.foldAngle ≤ maxFold := by decide
 
 theorem h0_arith : ∀ j < h0.detents, Ok minAngle maxAngle (h0.angleAt j) := by
   intro j hj
