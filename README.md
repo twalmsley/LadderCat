@@ -29,6 +29,11 @@ hypotheses so the trust boundary stays visible.
     Bill of parts is a fold over the assembly; theorem: plan output covers BOM.
 12. Operation = labelled transition system with a safety invariant, interpreted as IES `State`s.
 13. Tolerances = intervals, worst-case checked; conformant as-built individual ⇒ requirement.
+14. Configurations depend on the mode (stowed = nested + folded; extended = any pin hole, hinge
+    folded; A-frame = nested, any lock detent), so that one design can have a folded hinge
+    position without breaking the A-frame angle window.
+15. Two kinds of requirement: constraints (every behaviour; upper-bound leaf contracts) and
+    capabilities (some behaviour; lower-bound leaf contracts), dual by complement.
 
 ## Module map
 
