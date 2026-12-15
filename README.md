@@ -50,7 +50,9 @@ hypotheses so the trust boundary stays visible.
 | `Operation` | `Cfg`, `Move`, `Safe` | transition system; invariant preservation |
 | `Galois` | `polarity_gc`, `mem_reqsOf_singleton`, `Asm.residual_gc`, `Slide.contract_le_residual` | satisfaction as a polarity (always); residuation at a leaf used once: weakest contract is a right adjoint |
 | `Hidden` | `Asm.evalT`, `eval_iff_evalT`, `AllPorts`, `evalT_inv`, `HiddenOK.of_leaves` | tapped semantics: behaviours with the trace of hidden connect values; per-port leaf contracts propagate to every hidden value |
-| `Modes` | `Mode.Holds`, `extension_hidden_iff`, `aframe_hidden_iff`, `stowed_hidden_iff`, `modes_hold` | one requirement per mode, each on the hidden joint values of the mode's closed assembly; exact at the coarse level |
+| `Capability` | `Capable`, `Capable.of_leaves`, `capable_iff_not_satisfies_compl`, `Asm.CanHide`, `canHide_iff_not_hiddenOK` | existential requirements: monotone in the design, lower-bound leaf contracts; dual to constraints by complement |
+| `TappedExpand` | `evalTL_expand`, `evalT_lift`, `evalT_decompose`, `HiddenOK.of_expand`, `HiddenOK.expand_of`, `CanHide.expand_of_coarse` | composition law of the tapped semantics: fine hidden values = coarse hidden values plus those inside used decompositions |
+| `Modes` | `ConvertibleDesign.configs`, `Mode.Holds`, `*_hidden_iff(_fine)`, `*_canHide_iff`, `modes_hold` | mode-dependent configurations; per mode a constraint and a capability on hidden joint values, exact at both levels |
 | `Reach` | `Reach`, `Reach.safe`, `reach_iff` | safety on reachable configurations; exact decidable characterisation of the reachable set |
 | `IES` | `IESFragment`, `KindInterp(.toFunctor)`, `kindAlg`, `PartsFidelity`, `OperationRealisation` | semantic target: kinds ↦ classes (functor of thin categories), assemblies ↦ part individuals, configurations ↦ `State`s |
 | `IESModel` | `ladderIES`, `ladderKinds`, `innerHalfParts`, `ladderOps`, `Mode.Holds`, `modes_hold_D0`, `move_conform` | a concrete finite model of the fragment (axioms consistent); ties each operating mode to the assembly and requirement that support it |
@@ -70,14 +72,14 @@ sits at the lowest level; the contracts at the coarse level compose to the requi
 - IES fragment is minimal: no events, powertypes, periods of time or 4D bounding states; the
   concrete model covers the inner half's parts only.
 - `Mode.Holds .stowed` is `True` (no mode-specific requirement yet).
-- Hidden-value requirements are *exactly* characterised at the coarse level (`*_hidden_iff`),
-  but at the fine level only sufficiency is proved (`extension_hidden_slide`,
-  `aframe_hidden_hinge`); tightness there needs a tapped version of `Asm.expand`.
-- Stowed requirement is length only. The hinge design has no folded position, so "folds flat"
-  is not expressible yet (needs mode-dependent configurations).
-- Requirements are universal constraints (`eval ≤ R`, `HiddenOK`). Capability requirements
-  ("the ladder *can* be set to ...") are existential, are monotone the other way, and would
-  need lower contracts for compositional checking.
+- Capabilities are single-behaviour (`∃ behaviour in C`). Properties about the *set* of
+  behaviours ("at least n distinct pin positions") are not captured.
+- The as-built (tolerance) theorem covers the open-interface requirements and has worst-case
+  checks for stowed length and fold angle (`stowed_conformant`, `fold_conformant`), but is not
+  yet assembled into a per-mode `Mode.Holds` for individuals.
+- The inner decomposition values can only be bounded through the fine assembly. If an inner
+  behaviour never occurs in any behaviour of the whole, it does not constrain the whole, so
+  `HiddenOK.expand_of` has no converse for the inner part.
 - Residuals for components used more than once (the rails in a half) do not exist as adjoints
   (`eval` is not union-preserving there); a relational/approximate treatment is open.
 - Reachability is over one ladder with abstract lock counts; physical hazards (e.g. unlocking

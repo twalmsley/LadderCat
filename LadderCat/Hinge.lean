@@ -18,6 +18,8 @@ namespace Hinge
 /-- An angle is acceptable. -/
 def Ok (lo hi a : ℕ) : Prop := lo ≤ a ∧ a ≤ hi
 
+instance (lo hi a : ℕ) : Decidable (Ok lo hi a) := by unfold Ok; infer_instance
+
 /-- Requirement on the open halves: every hinge port reports an acceptable angle. -/
 def req (lo hi : ℕ) : Spec Slide.Open :=
   {v : ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × Unit |

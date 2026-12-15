@@ -19,3 +19,5 @@ import LadderCat.Galois
 import LadderCat.Reach
 import LadderCat.Hidden
 import LadderCat.Modes
+import LadderCat.Capability
+import LadderCat.TappedExpand

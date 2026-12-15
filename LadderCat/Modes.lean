@@ -1,4 +1,6 @@
 import LadderCat.Hidden
+import LadderCat.Capability
+import LadderCat.TappedExpand
 import LadderCat.Convertible
 import LadderCat.Operation
 
@@ -33,6 +35,25 @@ def hingeP (f : ℕ → Prop) : (a : PortColor) → PortVal a → Prop
   | .hingeFront, x => f x
   | .hingeRear, x => f x
   | _, _ => True
+
+/-- Capability predicates: the joint is a slide (resp. hinge) joint reading `f`. -/
+def slideQ (f : ℕ → Prop) : (a : PortColor) → PortVal a → Prop
+  | .slideIn, x => f x
+  | .slideOut, x => f x
+  | _, _ => False
+
+def hingeQ (f : ℕ → Prop) : (a : PortColor) → PortVal a → Prop
+  | .hingeFront, x => f x
+  | .hingeRear, x => f x
+  | _, _ => False
+
+theorem not_slideQ_iff (f : ℕ → Prop) (a : PortColor) (x : PortVal a) :
+    ¬ slideQ f a x ↔ slideP (fun y => ¬ f y) a x := by
+  cases a <;> simp [slideQ, slideP]
+
+theorem not_hingeQ_iff (f : ℕ → Prop) (a : PortColor) (x : PortVal a) :
+    ¬ hingeQ f a x ↔ hingeP (fun y => ¬ f y) a x := by
+  cases a <;> simp [hingeQ, hingeP]
 
 /-- The stowed requirement on a joint value: slides at most `L`, hinges at most `F`. -/
 def stowP (L F : ℕ) : (a : PortColor) → PortVal a → Prop :=
@@ -270,6 +291,62 @@ theorem stowed_hidden_iff (D : ConvertibleDesign) (L F : ℕ) :
       obtain ⟨k1, k2, k3, k4⟩ := key a b c d h1 h2 h3 h4
       exact ⟨⟨k1, trivial⟩, ⟨trivial, k2⟩, ⟨k3, trivial⟩, ⟨trivial, k4⟩, trivial⟩
 
+/-! ## Exactness at the fine level (via tapped expansion)
+
+Fine-level hidden constraints imply the coarse ones (`HiddenOK.of_expand`), and the coarse
+ones are exactly the arithmetic, so the fine-level sufficiency theorems are tight too. -/
+
+theorem extension_hidden_iff_fine (D : ConvertibleDesign) (f : ℕ → Prop) :
+    (Asm.extensionClosed.expand Comp.decomp).HiddenOK (Conv.fine D .extended) (slideP f) ↔
+      ∀ k < D.slide.holes, f (D.slide.overlapAt k) :=
+  ⟨fun h => (extension_hidden_iff D f).1 (Asm.HiddenOK.of_expand h),
+   extension_hidden_slide D f⟩
+
+theorem aframe_hidden_iff_fine (D : ConvertibleDesign) (f : ℕ → Prop) :
+    (Asm.aframeClosed.expand Comp.decomp).HiddenOK (Conv.fine D .aFrame) (hingeP f) ↔
+      ∀ j < D.hinge.detents, f (D.hinge.angleAt j) :=
+  ⟨fun h => (aframe_hidden_iff D f).1 (Asm.HiddenOK.of_expand h),
+   aframe_hidden_hinge D f⟩
+
+theorem stowed_hidden_iff_fine (D : ConvertibleDesign) (L F : ℕ) :
+    (Asm.stowedClosed.expand Comp.decomp).HiddenOK (Conv.fine D .stowed) (stowP L F) ↔
+      D.slide.stowedLength ≤ L ∧ D.hinge.foldAngle ≤ F :=
+  ⟨fun h => (stowed_hidden_iff D L F).1 (Asm.HiddenOK.of_expand h),
+   fun h => stowed_hidden D L F h.1 h.2⟩
+
+/-! ## Capabilities (hidden values), exact at both levels -/
+
+/-- *Capability, extension mode*: the ladder can be set so that some slide joint reads `f`
+iff some pin hole's overlap satisfies `f`. -/
+theorem extension_canHide_iff (D : ConvertibleDesign) (f : ℕ → Prop) :
+    (Asm.extensionClosed.expand Comp.decomp).CanHide (Conv.fine D .extended) (slideQ f) ↔
+      ∃ k < D.slide.holes, f (D.slide.overlapAt k) := by
+  constructor
+  · intro h
+    rw [Asm.canHide_iff_not_hiddenOK,
+      Asm.HiddenOK.congr (not_slideQ_iff f), extension_hidden_iff_fine] at h
+    push_neg at h
+    exact h
+  · rintro ⟨k, hk, hf⟩
+    obtain ⟨p, hp, hm⟩ := extension_tapped_witness D hk
+    exact Asm.CanHide.expand_of_coarse ⟨p, hp, _, hm, hf⟩
+
+/-- *Capability, A-frame mode*: lockable at some detent whose angle satisfies `f`. -/
+theorem aframe_canHide_iff (D : ConvertibleDesign) (f : ℕ → Prop) :
+    (Asm.aframeClosed.expand Comp.decomp).CanHide (Conv.fine D .aFrame) (hingeQ f) ↔
+      ∃ j < D.hinge.detents, f (D.hinge.angleAt j) := by
+  constructor
+  · intro h
+    rw [Asm.canHide_iff_not_hiddenOK,
+      Asm.HiddenOK.congr (not_hingeQ_iff f), aframe_hidden_iff_fine] at h
+    push_neg at h
+    exact h
+  · rintro ⟨j, hj, hf⟩
+    obtain ⟨p, hp, hm⟩ := aframe_tapped_witness D hj
+    refine Asm.CanHide.expand_of_coarse ⟨p, hp, _, hm, ?_⟩
+    show f (D.hinge.posAngle j)
+    rw [D.hinge.posAngle_lock hj]; exact hf
+
 /-! ## Mode requirements -/
 
 /-- A mode is *supported* when its closed assembly exists (is realisable) and meets that mode's
@@ -285,13 +362,17 @@ def Mode.Holds (D : ConvertibleDesign) (R : ConvertibleReq) : Mode → Prop
         (Slide.req R.minOverlap) ∧
       Realisable (Conv.fine D .extended) (Asm.extensionClosed.expand Comp.decomp) ∧
       (Asm.extensionClosed.expand Comp.decomp).HiddenOK (Conv.fine D .extended)
-        (slideP (R.minOverlap ≤ ·))
+        (slideP (R.minOverlap ≤ ·)) ∧
+      (Asm.extensionClosed.expand Comp.decomp).CanHide (Conv.fine D .extended)
+        (slideQ (· ≤ R.reachOverlap))
   | .aFrame =>
       Satisfies (Conv.fine D .aFrame) (Asm.halves.expand Comp.decomp)
         (Hinge.req R.minAngle R.maxAngle) ∧
       Realisable (Conv.fine D .aFrame) (Asm.aframeClosed.expand Comp.decomp) ∧
       (Asm.aframeClosed.expand Comp.decomp).HiddenOK (Conv.fine D .aFrame)
-        (hingeP (Hinge.Ok R.minAngle R.maxAngle))
+        (hingeP (Hinge.Ok R.minAngle R.maxAngle)) ∧
+      (Asm.aframeClosed.expand Comp.decomp).CanHide (Conv.fine D .aFrame)
+        (hingeQ (Hinge.Ok R.workLo R.workHi))
 
 /-- **All three modes hold from arithmetic obligations** (and non-emptiness). -/
 theorem modes_hold (D : ConvertibleDesign) (R : ConvertibleReq)
@@ -299,19 +380,21 @@ theorem modes_hold (D : ConvertibleDesign) (R : ConvertibleReq)
     (hs : ∀ k < D.slide.holes, R.minOverlap ≤ D.slide.overlapAt k)
     (hst : D.slide.stowedLength ≤ R.maxStowed) (hf : D.hinge.foldAngle ≤ R.maxFold)
     (hh : ∀ j < D.hinge.detents, Hinge.Ok R.minAngle R.maxAngle (D.hinge.angleAt j))
+    (hr : ∃ k < D.slide.holes, D.slide.overlapAt k ≤ R.reachOverlap)
+    (hw : ∃ j < D.hinge.detents, Hinge.Ok R.workLo R.workHi (D.hinge.angleAt j))
     (m : Mode) : Mode.Holds D R m := by
   cases m with
   | stowed => exact ⟨Conv.realisable_stowed_fine D, stowed_hidden D _ _ hst hf⟩
   | extended =>
     exact ⟨Slide.fine_satisfies D _ hs, Conv.realisable_extension_fine D hk,
-      extension_hidden_slide D _ hs⟩
+      extension_hidden_slide D _ hs, (extension_canHide_iff D _).2 hr⟩
   | aFrame =>
     exact ⟨Hinge.fine_satisfies D _ _ hh, Conv.realisable_aframe_fine D hj,
-      aframe_hidden_hinge D _ hh⟩
+      aframe_hidden_hinge D _ hh, (aframe_canHide_iff D _).2 hw⟩
 
 theorem modes_hold_D0 (m : Mode) : Mode.Holds D0 R0 m :=
   modes_hold D0 R0 (by decide) (by decide) Slide.s0_arith (by decide) (by decide)
-    Hinge.h0_arith m
+    Hinge.h0_arith (by decide) (by decide) m
 
 /-- A design whose halves are too long is *detected* by the stowed requirement. -/
 def Dlong : ConvertibleDesign := ⟨{ halfLen := 3000, pitch := 300, holes := 6 }, Hinge.h0⟩
@@ -330,5 +413,19 @@ theorem Dstiff_not_stowable :
 theorem D0_stowable :
     (Asm.stowedClosed).HiddenOK (Conv.behaviour D0 .stowed) (stowP R0.maxStowed R0.maxFold) := by
   rw [stowed_hidden_iff]; decide
+
+/-- A design whose pin holes are too closely spaced to extend far is *detected* by the
+capability (a constraint check alone would pass it: every overlap is large). -/
+def Dshort : ConvertibleDesign := ⟨{ halfLen := 2400, pitch := 100, holes := 6 }, Hinge.h0⟩
+
+theorem Dshort_meets_overlap_constraint :
+    (Asm.extensionClosed.expand Comp.decomp).HiddenOK (Conv.fine Dshort .extended)
+      (slideP (R0.minOverlap ≤ ·)) := by
+  rw [extension_hidden_iff_fine]; decide
+
+theorem Dshort_not_extendable :
+    ¬ (Asm.extensionClosed.expand Comp.decomp).CanHide (Conv.fine Dshort .extended)
+      (slideQ (· ≤ R0.reachOverlap)) := by
+  rw [extension_canHide_iff]; decide
 
 end LadderCat
