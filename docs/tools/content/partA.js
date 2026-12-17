@@ -1,5 +1,6 @@
 // Part A: Foundations (Kinds, Wiring, Behaviour, Requirement) -- 17 slides.
 const { C, F, T } = require("../lib");
+const { rosetta, leanTour, exercises, theoremCards, proofSketch, counterexample } = require("./deepCommon");
 
 // ---- small local drawing helpers
 const node = (s, D, x, y, w, text, col, h = 0.5) =>
@@ -80,7 +81,115 @@ const kinds = {
       notes:
         "These are the only two theorems in Kinds.lean (both written as `example`). The substantive use is `KindInterp.mono` in IES.lean, which demands that a ≤ b implies cls a is a subclass of cls b.",
     },
+    theoremCards(
+      "Depth: full statements in Kinds.lean",
+      [
+        {
+          tag: "ORDER",
+          h: "IsA and Preorder",
+          b:
+            "`def IsA (a b : ProductKind) : Prop := Relation.ReflTransGen (fun x y => parent x y = true) a b`. " +
+            "`instance : Preorder ProductKind` with `le := IsA`, `le_refl` by `ReflTransGen.refl`, `le_trans` by `ReflTransGen.trans`.",
+        },
+        {
+          tag: "CATEGORY",
+          h: "Thin category (Mathlib)",
+          b:
+            "`example : CategoryTheory.Category ProductKind := inferInstance`. " +
+            "In this category, `a ⟶ b` exists iff `IsA a b`, and there is at most one such arrow.",
+        },
+        {
+          tag: "EXAMPLES",
+          h: "convertibleLadder ⟶ …",
+          b:
+            "`example : convertibleLadder ⟶ stepLadder` via `homOfLE (ReflTransGen.single (by decide))`. " +
+            "`example : convertibleLadder ⟶ artefact` chains stepLadder → ladder → artefact with `.trans`.",
+        },
+        {
+          tag: "DOWNSTREAM",
+          h: "KindInterp.mono (IES.lean)",
+          b:
+            "`structure KindInterp` requires `mono : ∀ {a b}, a ≤ b → cls a ≤ cls b` (subclass in the ontology fragment). " +
+            "Kinds.lean never mentions IES; it only supplies the preorder the functor must respect.",
+          color: C.orange,
+        },
+      ],
+      "Kinds.lean L48-70; IES.lean L74-79",
+      "A signed interface contract: Mathlib checks the type hierarchy once; every later translation must be monotone or the build breaks.",
+      "Read the DOWNSTREAM card: attendees who skip Part G still get why the diamond matters (multiple paths must agree).",
+    ),
+    proofSketch({
+      title: "Depth: what Lean checks for Preorder → Category",
+      ref: "Kinds.lean L51-57; Mathlib Preorder→Category",
+      steps: [
+        "Mathlib already proves: any `Preorder` yields a `Category` with hom-sets either empty or a singleton.",
+        "Objects are kind names; a morphism `a ⟶ b` is packaged as a proof `a ≤ b`, i.e. an `IsA` chain.",
+        "Identity is `le_refl`; composition is `le_trans` — the same transitivity you use in a Java `extends` graph.",
+        "`inferInstance` searches for that instance; success means our `IsA` really is reflexive and transitive on `parent`.",
+      ],
+      analogy:
+        "Generating boilerplate from an annotated schema: you declare edges once; the framework derives composition laws.",
+      notes:
+        "No tactic tour — the point is Mathlib discharges category laws from order laws. If someone breaks `parent`, `le_trans` fails first, often before any ontology work.",
+    }),
+    counterexample({
+      title: "Depth: a hierarchy that looks right but fails the checker",
+      ref: "Kinds.lean L31-41 (`parent` table)",
+      cards: [
+        {
+          tag: "FAIL",
+          h: "Treat convertible as only under extension",
+          b: "Drop the `convertibleLadder → stepLadder` edge. Marketing still says \"convertible step ladder\", but `convertibleLadder ⟶ stepLadder` no longer compiles.",
+        },
+        {
+          tag: "FAIL",
+          h: "Cycle in parent",
+          b: "Add `ladder → stepLadder`. Transitivity would imply kinds equal themselves through a loop; `Preorder` instance breaks.",
+        },
+        {
+          tag: "FAIL",
+          h: "KindInterp.mono later",
+          b: "Kinds compile, but map `stepLadder` below `extensionLadder` in IES. Monotone map proof fails even though local examples in Kinds.lean still pass.",
+        },
+      ],
+      analogy:
+        "Schema migration tests: the ER diagram and the ORM annotations must stay aligned or CI fails on the mapping layer, not on the feature code.",
+      notes:
+        "Third card is the realistic failure: two teams maintain parallel hierarchies. Kinds is the source of truth for the *type* order; IES must follow.",
+    }),
+    rosetta(
+      [
+        ["`IsA a b`", "`a ≤ b` in `Preorder ProductKind`", "`a` is a subtype / specialisation of `b`"],
+        ["`a ⟶ b` (thin cat)", "`CategoryTheory.homOfLE`", "A proof-carrying subtyping arrow (at most one)"],
+        ["Diamond under convertible", "Poset, not tree", "Multiple inheritance: two parents, one child"],
+        ["`KindInterp.mono`", "Functor between thin categories", "Ontology map preserves the `extends` order"],
+      ],
+      "Kinds.lean L48-62; summary Rosetta",
+      "Offer the right-hand column as the working vocabulary; left column is for Mathlib cross-refs only.",
+    ),
+    leanTour({
+      file: "Kinds.lean",
+      check: "ProductKind.convertibleLadder ⟶ ProductKind.artefact",
+      edit: "-- in `parent`, comment out: convertibleLadder, stepLadder => true",
+      breakMsg: "missing `IsA convertibleLadder stepLadder` / hom does not typecheck",
+      ref: "Kinds.lean L35-36, L59-70",
+      notes:
+        "Fast demo: break parent, watch hom examples fail, restore. Good negative test for audiences who doubt formal methods.",
+    }),
+    exercises({
+      paper: [
+        "Draw the `parent` edges for convertible, step, extension, ladder, artefact. Mark the diamond. Which `IsA` claims are single-step vs need `.trans`?",
+        "Suppose a new kind `platform` sits under `component` only. Which existing `example` lines in Kinds.lean would you add to lock the intent?",
+      ],
+      lean: [
+        "`#check` the two `example` morphisms and one invented impossible edge (expect failure).",
+        "Sketch what `KindInterp.mono` would require for `convertibleLadder ≤ ladder` (plain English: subclass names).",
+      ],
+      ref: "Kinds.lean; IES.lean KindInterp",
+      notes: "Paper question 1 is the whole module in one picture. Lean optional: only `#check`, no new proofs required.",
+    }),
   ],
+  openEdge: "Only fixes the kind preorder and thin-category instance; `KindInterp.mono` and ontology classes live in `IES.lean`.",
 };
 
 // ------------------------------------------------------------------- Wiring
@@ -233,7 +342,122 @@ const wiring = {
       notes:
         "`Asm.halves` is the two half-ladders side by side with nothing mated. `extensionClosed` mates the slide ports (inner rail to matching outer rail) and leaves the four hinge ports open. `aframeClosed` mates the hinge ports and leaves the slide ports open. `stowedClosed` mates both, so no ports remain open; everything is hidden, which is why the Hidden/Modes modules were needed. Each trace is 16 steps (stowed adds 2 more connects).",
     },
+    theoremCards(
+      "Depth: wiring types and mating judgments (full signatures)",
+      [
+        {
+          tag: "MATES",
+          h: "Mates a b",
+          b:
+            "`def Mates (a b : PortColor) : Prop := MatesB a b = true` with decidable instance. " +
+            "`theorem Mates.symm : Mates a b → Mates b a` by case-split on colours.",
+        },
+        {
+          tag: "ASM",
+          h: "Asm indexed by interface",
+          b:
+            "`inductive Asm : Iface → Type` with `leaf`, `par`, `connect : Mates a b → …`, `swap`, `rot`. " +
+            "Each constructor changes the port list in the type — ill-typed connects are compile errors.",
+        },
+        {
+          tag: "TRACE",
+          h: "ladderPart",
+          b:
+            "`def ladderPart (x y : PortColor) (rail : Asm [.rungSocket, x, y]) : Asm [x, y, x, y]` — " +
+            "nine `let` steps, each `connect (by decide)` certifying a legal pair.",
+        },
+        {
+          tag: "MODES",
+          h: "extension / aframe / stowed",
+          b:
+            "`extensionClosed`, `aframeClosed`, `stowedClosed` reuse `halves` and close slide vs hinge ports differently; " +
+            "open interface is either four hinges, four slides, or `[]`.",
+          color: C.orange,
+        },
+      ],
+      "Wiring.lean L40-79, L86-98, L125-185",
+      "A typed netlist IR: the port stack in the type is the same idea as phantom types on a connector API.",
+      "Stress `connect` carries `Mates` — without it, you could encode illegal colour pairs if Lean allowed it.",
+    ),
+    proofSketch({
+      title: "Depth: search-then-check for ladderPart",
+      ref: "Wiring.lean L86-98; Python BFS (repo scripts)",
+      code: [
+        "def ladderPart (x y : PortColor)",
+        "    (rail : Asm [.rungSocket, x, y])",
+        "    : Asm [x, y, x, y] :=",
+        "  let t0 := par (par (leaf .rung) rail) rail",
+        "  -- t1..t9 : rot / swap / connect",
+        "  let t9 := connect (by decide) t8",
+        "  t9",
+      ],
+      steps: [
+        "Python BFS enumerates port permutations and connect sequences — heuristic, not part of the trusted proof.",
+        "Each pasted step names an intermediate `Asm …` type; Lean recomputes that the stack matches after rot/swap.",
+        "Every `connect` needs `by decide` on `MatesB` — a finite lookup, kernel-trusted.",
+        "If BFS drifted one rot, the next line fails to typecheck: wrong interface in the index.",
+      ],
+      analogy:
+        "Place-and-route output reviewed by DRC: the P&R tool is untrusted; the rule deck is trusted.",
+      notes:
+        "Facilitators: emphasize *two* trust boundaries — colour mating, and port order. Both are static checks.",
+    }),
+    counterexample({
+      title: "Depth: wiring mistakes the type checker is meant to catch",
+      ref: "Wiring.lean L74-79",
+      cards: [
+        {
+          tag: "TYPE",
+          h: "connect without Mates",
+          b: "Try `connect` on slide vs hinge — goal expects `Mates slideIn hingeFront`, which is not provable. The program does not compile.",
+        },
+        {
+          tag: "ORDER",
+          h: "connect wrong front ports",
+          b: "Mate two slide-outs first — types may still unify, but behaviour later joins on hidden values that do not exist. Hierarchy/Joint expose the mismatch.",
+        },
+        {
+          tag: "MODE",
+          h: "Mate hinges in extension mode",
+          b: "Physically wrong profile. Syntax might exist if you wrote a different trace; the *named* mode defs are the reviewed traces.",
+        },
+      ],
+      analogy:
+        "USB-C vs Lightning: the plug shape (colour) is the first gate; pin order is the second gate for automated harness tests.",
+      notes:
+        "Second card is subtle — types do not catch all semantic errors alone; Behaviour + tests on eval do.",
+    }),
+    rosetta(
+      [
+        ["Free coloured operad", "`Asm` + no quotients", "AST of a netlist language; equality is syntactic"],
+        ["`Iface` index", "Object of port lists", "Phantom type of the open connector list"],
+        ["`Mates` proof", "Colour legality", "Typed coupling constraint (DbC at connect time)"],
+        ["`par` / `connect`", "⊗ / composition", "Side-by-side placement vs hiding a mated pair"],
+      ],
+      "Wiring.lean module doc L3-10",
+      "Operad vocabulary is optional; 'typed AST' is enough to read the rest of the stack.",
+    ),
+    leanTour({
+      file: "Wiring.lean",
+      check: "Asm.extensionClosed",
+      edit: "-- delete one connect in ladderPart, or swap two ports in t4",
+      breakMsg: "type mismatch on intermediate Asm interface",
+      ref: "Wiring.lean L86-98; L135+",
+      notes: "Also try `#check Asm.stowedClosed` — shows empty interface when all ports closed.",
+    }),
+    exercises({
+      paper: [
+        "For extension mode, list which port colours are mated and which four remain open. Repeat for A-frame and stowed.",
+        "Why are `swap` and `rot` generators instead of extra primitives? (Hint: how many permutations of n ports?)",
+      ],
+      lean: [
+        "Change one `by decide` in `ladderPart` to mate the wrong colour; capture the error message.",
+        "`#print Asm.extensionClosed` or hover its type — read off the open interface list.",
+      ],
+      ref: "Wiring.lean",
+    }),
   ],
+  openEdge: "Syntax only — no behavioural meaning here; `Asm.eval` and mode-specific requirements arrive in Behaviour and later parts. BFS trace is external; only Lean types are trusted.",
 };
 
 // ------------------------------------------------------------------- Behaviour
@@ -362,7 +586,121 @@ const behaviour = {
       notes:
         "Pedagogical simplification: in reality each half has two slide ports (one per rail) and the rung already forces both rails of a half to agree, so a half's behaviour has one free overlap value. The 36 versus 6 count assumes the six distinct overlap values of D0. The `Hidden` module makes the hidden shared overlap observable.",
     },
+    theoremCards(
+      "Depth: Spec algebra and eval_mono (full statements)",
+      [
+        {
+          tag: "SPEC",
+          h: "Spec i",
+          b: "`abbrev Spec (i : Iface) := Set (Vals i)` — a requirement and a design behaviour use the same carrier.",
+        },
+        {
+          tag: "OPS",
+          h: "par / connect / swap / rot",
+          b:
+            "`Spec.par`, `Spec.connect` (existential over agreeing mates), `Spec.swap`, `Spec.rot` — " +
+            "each defined set-theoretically on `Vals`.",
+        },
+        {
+          tag: "FOLD",
+          h: "Asm.eval",
+          b:
+            "`def Asm.eval (A : Assign) : {i} → Asm i → Spec i` — one clause per wiring constructor; `Assign` supplies leaf tables.",
+        },
+        {
+          tag: "MONO",
+          h: "Asm.eval_mono",
+          b:
+            "`theorem Asm.eval_mono (h : ∀ c, A c ≤ B c) (t : Asm i) : t.eval A ≤ t.eval B` — " +
+            "induction on `t` using `par_mono`, `connect_mono`, `swap_mono`, `rot_mono`.",
+          color: C.green,
+        },
+      ],
+      "Behaviour.lean L52-105",
+      "Relational algebra + catamorphism: change leaf tables, same interpreter.",
+      "Call out MONO: this is the engine for compositional verification in Requirement.",
+    ),
+    proofSketch({
+      title: "Depth: what Lean checks in eval_mono",
+      ref: "Behaviour.lean L98-105",
+      code: [
+        "theorem Asm.eval_mono ... (t : Asm i) :",
+        "    t.eval A ≤ t.eval B := by",
+        "  induction t with",
+        "  | leaf c => exact h c",
+        "  | par s t ihs iht =>",
+        "      exact Spec.par_mono ihs iht",
+        "  | connect _ s ih =>",
+        "      exact Spec.connect_mono ih",
+        "  | swap s ih => exact Spec.swap_mono ih",
+        "  | rot s ih => exact Spec.rot_mono ih",
+      ],
+      steps: [
+        "Goal: set inclusion on behaviours — every tuple the looser assignment allows, the tighter still allows.",
+        "Leaf: hypothesis `h c`. Each combinator: induction hypothesis passed to the matching Spec.*_mono lemma.",
+        "connect case: shrinking the table before forgetting a column can only shrink the projection.",
+        "No case for illegal syntax — `Asm` induction covers exactly the five generators.",
+      ],
+      analogy:
+        "Structural recursion on an AST with one lemma per node kind — the proof script mirrors the interpreter.",
+      notes:
+        "Audience does not need to read `induction` — say 'Lean walks the same tree eval walks'.",
+    }),
+    counterexample({
+      title: "Depth: monotone operations still permit empty traps",
+      ref: "Behaviour.lean L59-60 (connect existential)",
+      cards: [
+        {
+          tag: "EMPTY",
+          h: "Contradictory connect",
+          b: "Inner allows only 2400 mm, outer only 2100 mm. `par` has 36 pairs; `connect` yields **empty** set — not an error, a refined spec.",
+        },
+        {
+          tag: "NON-MONO?",
+          h: "Widening a leaf",
+          b: "If you broke `connect_mono`, a stricter part could enlarge the assembly — eval_mono would fail to prove Requirement.of_leaves.",
+        },
+        {
+          tag: "REQUIREMENT",
+          h: "Empty ⊆ anything",
+          b: "Satisfaction is still vacuous for empty design — Realisable guard in Requirement.lean is the CI gate.",
+        },
+      ],
+      analogy:
+        "SQL INNER JOIN on mismatched keys: empty result set is valid data, not a type error — downstream must handle vacuity.",
+      notes:
+        "Link to Requirement depth: eval_mono is necessary but not sufficient for meaningful verification.",
+    }),
+    rosetta(
+      [
+        ["`Spec`", "Set of rows", "Allowed I/O relation / contract table"],
+        ["`Asm.eval`", "Catamorphism / fold", "Interpreter: syntax → semantics"],
+        ["`≤` on Spec", "Set inclusion", "Stricter contract = fewer allowed rows"],
+        ["`connect`", "Join + project", "Mate columns, drop from interface"],
+      ],
+      "Behaviour.lean L88-95; Algebra.lean (later)",
+      "Catamorphism is the Rosetta label; 'fold over the wiring AST' is enough.",
+    ),
+    leanTour({
+      file: "Behaviour.lean",
+      check: "Asm.eval_mono",
+      edit: "-- in Spec.connect_mono, weaken hypothesis direction (deliberate typo)",
+      breakMsg: "eval_mono case connect fails",
+      ref: "Behaviour.lean L72-74, L98-105",
+    }),
+    exercises({
+      paper: [
+        "Six inner overlaps × six outer — draw how many survive `connect` on slide. Where does Agree appear?",
+        "Give a leafwise refinement example: shrink one rail's table. Which theorem promises the assembly shrinks?",
+      ],
+      lean: [
+        "Read `Spec.connect_mono` statement and match it to the SQL analogy on the overview slide.",
+        "Optional: trace `eval` on a tiny hand-built `par` of two leaf terms.",
+      ],
+      ref: "Behaviour.lean",
+    }),
   ],
+  openEdge: "Defines meaning of wiring via `eval` and monotonicity; satisfaction, allocation, and Realisable are Requirement.lean; hidden observables are Part F.",
 };
 
 // ------------------------------------------------------------------- Requirement
@@ -457,7 +795,121 @@ const requirement = {
       notes:
         "This slide records the settled design decisions from the project's design interview. Category theorists will ask why allocation is not a functor: because there is no canonical way to pick a design for a requirement. The 'primary arrow' framing keeps the model honest.",
     },
+    theoremCards(
+      "Depth: satisfaction lemmas (full statements)",
+      [
+        {
+          tag: "DEF",
+          h: "Satisfies",
+          b:
+            "`def Satisfies (design : Assign) (t : Asm i) (R : Spec i) : Prop := t.eval design ≤ R` — " +
+            "universal over rows: every realised behaviour is allowed.",
+        },
+        {
+          tag: "COMPOSE",
+          h: "Satisfies.of_leaves",
+          b:
+            "`theorem Satisfies.of_leaves (hparts : ∀ c, design c ≤ spec c) (hwhole : Satisfies spec t R) : " +
+            "Satisfies design t R := le_trans (Asm.eval_mono hparts t) hwhole`.",
+        },
+        {
+          tag: "WEAKEN",
+          h: "Satisfies.mono",
+          b:
+            "`theorem Satisfies.mono (h : Satisfies design t R) (hR : R ≤ R') : Satisfies design t R' := " +
+            "le_trans h hR` — stronger requirement (smaller set) is harder; weakening R' helps.",
+        },
+        {
+          tag: "GUARD",
+          h: "Realisable",
+          b:
+            "`def Realisable (design : Assign) (t : Asm i) := (t.eval design).Nonempty` — " +
+            "excludes empty-behaviour designs that satisfy every R.",
+          color: C.orange,
+        },
+      ],
+      "Requirement.lean L17-36",
+      "Design-by-contract at assembly level: parts + whole obligations.",
+      "Read of_leaves as assume-guarantee: suppliers prove hparts, integrator proves hwhole.",
+    ),
+    proofSketch({
+      title: "Depth: of_leaves — one line Lean checks",
+      ref: "Requirement.lean L28-31",
+      code: [
+        "theorem Satisfies.of_leaves ... :",
+        "    Satisfies design t R :=",
+        "  le_trans (Asm.eval_mono hparts t) hwhole",
+      ],
+      steps: [
+        "Unfold `Satisfies`: need `t.eval design ≤ R`.",
+        "`eval_mono hparts t` gives `t.eval design ≤ t.eval spec` from leafwise refinements.",
+        "`hwhole` is exactly `t.eval spec ≤ R`.",
+        "`le_trans` chains inclusions — the same transitivity as subtyping chains in Kinds.",
+      ],
+      analogy:
+        "Subsystem tests + system test: local pass + contract pass implies end-to-end pass.",
+      notes:
+        "Allocation of `spec` is not in this theorem — choosing contracts is engineering work; Galois module discusses optimality.",
+    }),
+    counterexample({
+      title: "Depth: vacuous satisfaction and weakening traps",
+      ref: "Requirement.lean L19-23",
+      cards: [
+        {
+          tag: "VACUOUS",
+          h: "Empty eval",
+          b: "`t.eval design = ∅` ⇒ `Satisfies design t R` for any R. Realisable is false — the right negative test.",
+        },
+        {
+          tag: "MONO",
+          h: "Strengthen requirement",
+          b: "If `R' ≤ R` (stricter), satisfaction against `R` does **not** imply `R'`. You need a new proof or smaller design.",
+        },
+        {
+          tag: "PARTS",
+          h: "Bad hparts",
+          b: "One leaf violates its contract — `eval_mono` still fires but the chain breaks at that leaf's inclusion. Counterexample row lives in that component's table.",
+        },
+      ],
+      analogy:
+        "Green CI with zero tests; or passing smoke tests while unit tests were skipped — guards exist for a reason.",
+      notes:
+        "Pair with Behaviour depth empty-connect example: physics can make eval empty before Requirement is even stated.",
+    }),
+    proofSketch({
+      title: "Depth: Satisfies.mono (weakening requirements)",
+      ref: "Requirement.lean L34-36",
+      steps: [
+        "`Satisfies design t R` means `eval design t ⊆ R`.",
+        "`R ≤ R'` means `R ⊆ R'` in the set order (R is stronger, hence smaller).",
+        "Chain: `eval ⊆ R ⊆ R'` ⇒ `eval ⊆ R'`.",
+        "Used when requirements are loosened for a milestone while reusing the same design proof.",
+      ],
+      analogy:
+        "Accepting a wider SLA envelope without re-running every subsystem test — monotonicity of the spec order.",
+      notes:
+        "Contrast with strengthening: there is no free `Satisfies.mono` in the opposite direction.",
+    }),
+    leanTour({
+      file: "Requirement.lean",
+      check: "Satisfies.of_leaves",
+      edit: "-- replace `le_trans` with `hwhole` alone (comment out eval_mono step)",
+      breakMsg: "goal not solved; composition missing",
+      ref: "Requirement.lean L28-36",
+    }),
+    exercises({
+      paper: [
+        "Write hparts / hwhole obligations for a two-leaf `par` assembly. Where would you allocate spec?",
+        "Give an example design that satisfies R but is not Realisable. Why is that a failure mode?",
+      ],
+      lean: [
+        "`#check Satisfies.mono` — instantiate `R` and `R'` verbally.",
+        "Find `D0_realisable` (Conv or Design) and state which guard it discharges.",
+      ],
+      ref: "Requirement.lean; Conv.lean realisable examples",
+    }),
   ],
+  openEdge: "Fixes satisfaction and compositional proof; contract allocation and adjoints stay open in Galois/README — not unique functor from spec to design.",
 };
 
 module.exports = { modules: [kinds, wiring, behaviour, requirement] };

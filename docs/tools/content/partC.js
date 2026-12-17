@@ -1,5 +1,6 @@
 // Part C: Operation (Operation, Reach) -- 8 slides.
 const { C, F, T } = require("../lib");
+const { rosetta, leanTour, exercises, theoremCards, proofSketch, counterexample } = require("./deepCommon");
 
 // ------------------------------------------------------------------- Operation
 const operation = {
@@ -104,7 +105,103 @@ const operation = {
       notes:
         "Tell the story honestly: this is a real example of formal proof finding a modelling error. The first draft allowed engaging locks on a stowed ladder, which breaks the structural expectation that stowed means no locks. The theorem failed at engagePin; the fix was to add the guard to engagePin, releasePin and load. Reach.lean then proves that this really gives the right reachable set.",
     },
+    theoremCards(
+      "Depth: Move, Safe, safe_preserved (full statements)",
+      [
+        {
+          tag: "LTS",
+          h: "Move",
+          b:
+            "`inductive Move : Cfg → Act → Cfg → Prop` — seven constructors; guards in arguments " +
+            "(`m ≠ .stowed`, `p < 2`, load pin thresholds, `stow` clears pins).",
+        },
+        {
+          tag: "SAFE",
+          h: "Safe c",
+          b:
+            "`(loaded → extended → 2 ≤ pins) ∧ (loaded → aFrame → 1 ≤ pins)` — stated on a configuration, not a run.",
+        },
+        {
+          tag: "INVARIANT",
+          h: "Move.safe_preserved",
+          b:
+            "`theorem Move.safe_preserved (h : Move c a c') (hs : Safe c) : Safe c'` — case split on the seven rules.",
+          color: C.green,
+        },
+      ],
+      "Operation.lean L31-57",
+      "Transition system + inductive invariant — firmware review shape.",
+      "Bug story belongs on overview slide; depth card states the obligation engagePin must discharge.",
+    ),
+    proofSketch({
+      title: "Depth: safe_preserved case analysis",
+      ref: "Operation.lean L45-57",
+      steps: [
+        "Unfold `Safe c` into two implications (extended-loaded and aframe-loaded).",
+        "Moves that keep `loaded = false` trivialize both — antecedent false.",
+        "`load` uses constructor hypotheses `2 ≤ p` / `1 ≤ p` exactly when loading in extended / aframe.",
+        "`engagePin`: when loaded, need `omega` to push inequalities through `p+1` — needs `p < 2` guard and `m ≠ stowed`.",
+      ],
+      analogy:
+        "Symbolic exhaustive switch on an enum action: each arm is a micro-proof obligation.",
+      notes:
+        "Walk engagePin failure with stowed: without `m ≠ .stowed`, ladder could accumulate pins while folded — proof breaks first.",
+    }),
+    counterexample({
+      title: "Depth: the engagePin-while-stowed bug (negative test)",
+      ref: "Operation.lean L35; project history",
+      cards: [
+        {
+          tag: "BUG",
+          h: "Missing stowed guard",
+          b: "Allow `engagePin` at `⟨.stowed, 0, false⟩` → `pins = 1` while stowed. Contradicts Shape in Reach and real ops manuals.",
+        },
+        {
+          tag: "PROOF",
+          h: "safe_preserved fails",
+          b: "Case `engagePin` cannot show Safe after transition — Lean points here before Reach is updated.",
+        },
+        {
+          tag: "FIX",
+          h: "Guard on three rules",
+          b: "`engagePin`, `releasePin`, `load` require `m ≠ .stowed` — matches 'no servicing locks when packed'.",
+        },
+      ],
+      analogy:
+        "Mutation testing on a state machine: remove an interlock, invariant test fails, patch the guard not the theorem.",
+      notes:
+        "Honest engineering story — theorem acted as CI for the model, not post-hoc rationalization.",
+    }),
+    rosetta(
+      [
+        ["`inductive Move`", "Rule system / transition relation", "Firmware table: only listed moves exist"],
+        ["Constructor guards", "Preconditions on events", "Interlocks before state change"],
+        ["`Safe`", "Invariant predicate", "assert on configuration snapshot"],
+        ["`safe_preserved`", "Inductive step lemma", "Each transition rule preserves the assert"],
+      ],
+      "Operation.lean L31-45",
+      "State-machine vocabulary only — no category theory.",
+    ),
+    leanTour({
+      file: "Operation.lean",
+      check: "Move.safe_preserved",
+      edit: "-- remove `m ≠ .stowed` from engagePin and try to prove safe_preserved",
+      breakMsg: "engagePin case / omega fails",
+      ref: "Operation.lean L35-57",
+    }),
+    exercises({
+      paper: [
+        "Tabulate each action: does it change mode, pins, or loaded? Which combinations are impossible by construction?",
+        "Write Safe as two user-facing rules (EN 131 shaped). Which constructor enforces each?",
+      ],
+      lean: [
+        "Case-split exercise: for `load`, read off the hypotheses needed for extended vs aframe.",
+        "Optional: `#check Move.engagePin` — print guard types.",
+      ],
+      ref: "Operation.lean",
+    }),
   ],
+  openEdge: "Defines moves and step invariants only — initial state, Reach, and exact reachable set are Reach.lean; IES State mapping is Part G.",
 };
 
 // ------------------------------------------------------------------- Reach
@@ -223,7 +320,116 @@ const reach = {
       notes:
         "`decide` runs the decision procedure inside the kernel. This is not a sampled test; it is a proof, because the equivalence reach_iff is proved. The same pattern, a decidable characterisation plus examples, appears again in Modes.lean.",
     },
+    theoremCards(
+      "Depth: Reach, reach_iff, decidable (full statements)",
+      [
+        {
+          tag: "REACH",
+          h: "inductive Reach",
+          b: "`Reach.init` · `Reach.step : Reach c → Move c a c' → Reach c'` — finite runs from `Cfg.init`.",
+        },
+        {
+          tag: "SAFETY",
+          h: "Reach.safe",
+          b: "`theorem Reach.safe (h : Reach c) : Safe c` — induction; step calls `Move.safe_preserved`.",
+        },
+        {
+          tag: "EXACT",
+          h: "reach_iff",
+          b: "`theorem reach_iff (c : Cfg) : Reach c ↔ Safe c ∧ Shape c` with `Shape` (pin bound + stowed discipline).",
+          color: C.orange,
+        },
+        {
+          tag: "DECIDE",
+          h: "Decidable Reach",
+          b:
+            "`instance : Decidable (Reach c) := decidable_of_iff (Safe c ∧ Shape c) (reach_iff c).symm` — " +
+            "kernel reduces to boolean checks.",
+        },
+      ],
+      "Reach.lean L21-106",
+      "Soundness + completeness closes the vacuity hole — model checking with a certificate.",
+      "reach_iff is the heavy proof; safe is the consumer for auditors.",
+    ),
+    proofSketch({
+      title: "Depth: reach_iff — soundness and completeness",
+      ref: "Reach.lean L79-100",
+      steps: [
+        "Forward (Reach → Safe ∧ Shape): induction on run; invariants from Operation + local Shape proof on Move.",
+        "Backward: case-split `mode`. Stowed: Shape forces `init`. A-frame / extended: reach Pins from init via `toAFrame` / `extend`, then `reach_pins`.",
+        "Load step uses `Move.load` with Safe hypotheses to discharge pin guards.",
+        "Completeness is what rejects trivial models where the ladder cannot move at all.",
+      ],
+      analogy:
+        "Bisimulation with a concrete invariant: reachable states are exactly Safe ∧ Shape, not a subset mysteriously missing configs.",
+      notes:
+        "Skipping backward direction — 'every safe config is reachable' — is how vacuous safety slips through review.",
+    }),
+    counterexample({
+      title: "Depth: decidable negative examples (regression tests)",
+      ref: "Reach.lean L110-112",
+      cards: [
+        {
+          tag: "OK",
+          h: "extended / 2 pins / loaded",
+          b: "`example : Reach ⟨.extended, 2, true⟩ := by decide` — allowed configuration.",
+        },
+        {
+          tag: "NO",
+          h: "extended / 1 pin / loaded",
+          b: "`example : ¬ Reach ⟨.extended, 1, true⟩ := by decide` — violates extended-loaded Safe rule.",
+        },
+        {
+          tag: "NO",
+          h: "aFrame / 0 pins / loaded",
+          b: "`example : ¬ Reach ⟨.aFrame, 0, true⟩ := by decide` — violates aFrame-loaded lock rule.",
+        },
+      ],
+      analogy:
+        "Golden tests on a reachability API: permitted triples green, forbidden triples must fail `decide`.",
+      notes:
+        "If someone weakens `load` guards, first broken example is usually extended/1/loaded.",
+    }),
+    proofSketch({
+      title: "Depth: Reach.safe induction (one screen)",
+      ref: "Reach.lean L28-32",
+      code: [
+        "theorem Reach.safe (h : Reach c) : Safe c := by",
+        "  induction h with",
+        "  | init => exact Cfg.init_safe",
+        "  | step _ hm ih =>",
+        "      exact hm.safe_preserved ih",
+      ],
+      steps: [
+        "Base: stowed, unpinned, unloaded — both Safe implications impossible on loaded=true.",
+        "Step: `hm` is a proved `Move`; `ih` is Safe on predecessor; `safe_preserved` is the modular lemma.",
+        "No enumeration of paths — exactly the induction principle for inductive Reach.",
+      ],
+      analogy:
+        "Loop invariant proof: init establishes, step preserves, therefore all reachable states satisfy Safe.",
+      notes:
+        "Pair with Operation depth: if safe_preserved breaks, this theorem fails in the step case only.",
+    }),
+    leanTour({
+      file: "Reach.lean",
+      check: "reach_iff",
+      edit: "-- weaken load guard in Operation; recheck ¬ Reach ⟨extended,1,true⟩",
+      breakMsg: "decide proves Reach (false positive) or example fails",
+      ref: "Reach.lean L110-112; Operation.lean L37",
+    }),
+    exercises({
+      paper: [
+        "Explain why `Reach.safe` alone without `reach_iff` allows a model where no state is reachable.",
+        "List three configurations with mode/pins/loaded that are Safe but fail Shape, or vice versa.",
+      ],
+      lean: [
+        "Run / `#eval` the three `example` lines if your editor supports `decide`.",
+        "Read `reach_pins` — how many `engagePin` steps from 0 to 2?",
+      ],
+      ref: "Reach.lean L68-75, L110-112",
+    }),
   ],
+  openEdge: "Closes reachable ⊂ Safe for this LTS; linking configurations to IES `State` individuals is OperationRealisation in Part G.",
 };
 
 module.exports = { modules: [operation, reach] };

@@ -429,7 +429,7 @@ function titleSlide(s, sp, meta) {
   D.rect(s, 0, 0, 0.35, H, C.orange);
   T(s, sp.kicker || "", { x: 1.0, y: 1.2, w: 10, h: 0.4, size: 14, color: C.orange, bold: true, charSpacing: 3, font: F.mono, margin: 0, space: 0 });
   T(s, sp.title, { x: 1.0, y: 1.75, w: 8.9, h: 2.1, size: 40, bold: true, color: C.white, font: F.head, margin: 0, space: 0, valign: "top", label: "TITLE" });
-  T(s, sp.subtitle, { x: 1.0, y: 3.75, w: 8.6, h: 1.5, size: 19, color: "C9D1E0", margin: 0, space: 0, label: "subtitle" });
+  T(s, sp.subtitle, { x: 1.0, y: 3.75, w: 10.5, h: 2.2, auto: [14, 19], color: "C9D1E0", margin: 0, space: 4, label: "subtitle" });
   T(s, sp.foot || "", { x: 1.0, y: 6.4, w: 11, h: 0.6, size: 13, color: "9AA5BC", margin: 0, space: 0, label: "foot" });
   if (sp.deco) sp.deco(s, D);
 }

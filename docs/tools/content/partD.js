@@ -1,12 +1,88 @@
 // Part D: The ladder design (Design, Slide, Hinge, Convertible, AsBuilt) -- 19 slides.
-const { C, F, T } = require("../lib");
+const { F, T } = require("../lib");
+const { rosetta, leanTour, exercises, theoremCards, proofSketch, counterexample, C } = require("./deepCommon");
 
 const lbl = (s, str, x, y, w, h, o = {}) =>
   T(s, str, { x, y, w, h, size: o.size || 11.5, color: o.color || C.muted, bold: !!o.bold, italic: !!o.italic, align: o.align || "center", valign: o.valign || "top", margin: 0, space: 0 });
 
 // ------------------------------------------------------------------- Design
+const designDepth = [
+  theoremCards(
+    "Headline theorems: one parameter record, derived halves, witnesses per mode",
+    [
+      { tag: "RECORD", h: "`ConvertibleDesign`", b: "Slide column (`halfLen`, `pitch`, `holes`) + hinge column (`firstAngle`, `step`, `detents`, `foldAngle`). Derived: `overlapAt k`, `angleAt j`, `configs m`.", color: C.purple },
+      { tag: "DERIVE", h: "`halfIn_iff` / `halfOut_iff`", b: "Rail tables + rigid rung (Joint) ⇒ both rails share one `(k, j)` with consistent overlap and angle reports.", color: C.blue },
+      { tag: "WITNESS", h: "`realisable_*`", b: "`realisable_extension` needs `0 < holes`; `realisable_aframe` needs `0 < detents`; `realisable_stowed` always. Fine versions via `Realisable.expand_iff`.", color: C.green },
+    ],
+    "Design.lean L28-184",
+    "A typed config schema: validators derive component state; smoke tests prove each profile is reachable.",
+    "Name the exact theorem identifiers. The audience should hear 'derive, don't declare halves' and 'realisability is not optional'."
+  ),
+  proofSketch({
+    title: "Proof sketch: `halfIn_iff` is lookup plus the rung contract from Joint",
+    ref: "Design.lean L82-121; Joint.lean",
+    steps: [
+      "Fine level: each rail picks one `(k, j)` from `configs m` and reports `overlapAt k` and `posAngle j`.",
+      "Joint forces the rung (and both rails) to agree on the same configuration tuple.",
+      "`halfIn_iff` re-packages that as membership in the coarse `halfIn` assignation — no extra physics.",
+      "`Asm.coarsen` builds mode behaviour from fine; halves are never hand-written.",
+    ],
+    analogy: "DTO fields filled from one enum key; a shared foreign-key constraint ties two rows to the same key.",
+    notes: "If someone asks where equality of rails is enforced, point at Joint and the rung leaf in `fineS`.",
+  }),
+  proofSketch({
+    title: "Proof sketch: `realisable_*` exhibits one behaviour, not an existence axiom",
+    ref: "Design.lean L136-184",
+    code: [
+      "theorem realisable_extension (D) (hk : 0 < holes) :",
+      "  Realisable (Conv.behaviour D .extended) ...",
+      "-- witness: hole 0, hinge folded (j = detents)",
+    ],
+    steps: [
+      "Pick a concrete `(k, j)` allowed in the mode's `configs`.",
+      "Build port values matching `fine D m` on rails; rung id constraint holds by construction.",
+      "Apply `halfIn_iff` / `halfOut_iff` to show the coarse half behaviour is inhabited.",
+      "`expand_iff` lifts the same witness to the decomposed assembly when needed.",
+    ],
+    analogy: "A factory acceptance test that builds one sample unit per SKU — not 'we assume inventory exists'.",
+    notes: "Connect to Requirement.Realisable: without these lemmas, satisfaction proofs are vacuously easy.",
+  }),
+  counterexample({
+    title: "Failed design: zero pin holes — extension mode has no configuration to witness",
+    ref: "Design.lean L138-141",
+    cards: [
+      { tag: "PARAMETER", h: "`holes = 0`", b: "`configs .extended` needs some `k < holes`. Empty hole set ⇒ no extended configuration at all.", color: C.red },
+      { tag: "PROOF BREAK", h: "`realisable_extension`", b: "Side condition `0 < holes` is exactly what rules out this corner. Without it you cannot exhibit a behaviour.", color: C.crimson },
+      { tag: "SE READING", h: "Invalid profile", b: "Like shipping a build flag with no enabled variants: the 'extended' profile cannot start.", color: C.orange },
+    ],
+    analogy: "Feature flag with an empty enum: integration tests for that profile should fail fast, not pass vacuously.",
+    notes: "Pair with Requirement Realisable slide. D0 uses 6 holes so the witness is real.",
+  }),
+  leanTour({
+    file: "Design.lean",
+    check: "halfIn_iff",
+    edit: "-- try holes := 0 on a toy design copy",
+    breakMsg: "realisable_extension or fine witness goals fail",
+    ref: "Design.lean L110-162",
+    notes: "Also `#check realisable_stowed` — no side condition. Good contrast.",
+  }),
+  exercises({
+    paper: [
+      "For D0 in **extended** mode, list the six `(k, j)` pairs in `configs` and the overlap at each `k`.",
+      "Explain in one sentence why the rung forces `railIn` and `railOut` to share the same `k` and `j`.",
+    ],
+    lean: [
+      "`#check halfOut_iff` and unfold `HalfBehaviour` on paper for `k = 2`, `j = detents` (folded).",
+      "Find `realisable_aframe_fine` and name the detent used in the witness.",
+    ],
+    ref: "Design.lean",
+    notes: "Paper answers should match the arithmetic on the overview slide (pitch 300).",
+  }),
+];
+
 const design = {
   id: "Design", file: "Design.lean", lines: 187, part: "D",
+  openEdge: "Joint+Hierarchy feed Slide/Hinge; `Conv.fine`/`behaviour`; `realisable_*` → Convertible",
   question: "What is the one ladder design, and what does each half of it actually do in each mode?",
   slides: [
     {
@@ -121,12 +197,79 @@ const design = {
       notes:
         "Use this as the summary slide for Design. It also sets up the next two modules: Slide and Hinge are the two requirement checks hanging off the same design.",
     },
-  ]),
+  ], designDepth),
 };
+
+const slideDepth = [
+  theoremCards(
+    "Headline theorems: contracts compose; arithmetic is the only design-specific work",
+    [
+      { tag: "ALLOCATE", h: "`contracts_meet_req m`", b: "If each half's slide ports are ≥ `m`, wiring `Asm.halves` meets `Slide.req m`. Proved once, any `m`.", color: C.blue },
+      { tag: "PARTS", h: "`design_satisfies D m`", b: "Hypothesis `∀ k < holes, m ≤ overlapAt k` ⇒ `Satisfies (Conv.behaviour D .extended) Asm.halves (req m)` via `Satisfies.of_leaves`.", color: C.purple },
+      { tag: "FINE", h: "`fine_satisfies`", b: "Same hypothesis ⇒ primitive rails/rungs satisfy `req m` on `Asm.halves.expand Comp.decomp` via `Satisfies.of_expansion`.", color: C.green },
+    ],
+    "Slide.lean L39-75",
+    "Three-layer QA: system spec, subsystem contracts, component test — only the last layer mentions hole pitch.",
+    "Walk the proof terms on screen: `parts_meet_contracts` and `contracts_meet_req` are the two leaves."
+  ),
+  proofSketch({
+    title: "Proof sketch: `parts_meet_contracts` is `halfIn_iff` + one inequality per hole",
+    ref: "Slide.lean L45-63",
+    steps: [
+      "`contracts_meet_req` is independent of `D`: pure Requirement + wiring.",
+      "For `parts_meet_contracts`, case-split inner vs outer half; both rails share `(k, j)` by Design.",
+      "Overlap reported at slide ports equals `overlapAt k`; hypothesis `h` supplies `m ≤ overlapAt k` for every allowed `k`.",
+      "`design_satisfies` is literally `of_leaves` applied to those two lemmas.",
+    ],
+    analogy: "Parameterized test: the test harness is generic; only the data table (`overlapAt`) is design-specific.",
+    notes: "Emphasise `minOverlap` in Convertible is the same `m` here — same slice, reused.",
+  }),
+  theoremCards(
+    "Decidable tail: `s0_arith` and the invented minimum `minOverlap = 500`",
+    [
+      { tag: "CONST", h: "`minOverlap`", b: "Fixed in `Slide.lean` (EN 131-shaped fiction). Every check reads this constant.", color: C.orange },
+      { tag: "D0", h: "`s0_arith`", b: "`∀ k < s0.holes, minOverlap ≤ s0.overlapAt k` — `by decide` on naturals.", color: C.green },
+      { tag: "WORST", h: "k = 5", b: "Smallest overlap 900 mm ≥ 500. Tightening pitch without lengthening half eventually breaks `decide`.", color: C.purple },
+    ],
+    "Slide.lean L77-84",
+    "Unit tests pinned to constants after a property proof — CI runs both.",
+    "Live demo: pitch 400 ⇒ last overlap 400; build should reject `s0_arith` or `design_satisfies`."
+  ),
+  counterexample({
+    title: "Failed design: last pin hole under minimum overlap — `fine_satisfies` cannot apply",
+    ref: "Slide.lean L65-75; Design.overlapAt",
+    cards: [
+      { tag: "TWEAK", h: "pitch 400, halfLen 2400", b: "At `k = 5`: `overlapAt 5 = 2400 − 2000 = 400` mm.", color: C.red },
+      { tag: "REQ", h: "`m = 500`", b: "Hypothesis `∀ k < holes, m ≤ overlapAt k` fails at `k = 5`. `design_satisfies` and `fine_satisfies` need that hypothesis.", color: C.crimson },
+      { tag: "TRACE", h: "Not a wiring bug", b: "Contracts and `contracts_meet_req` still prove; only the arithmetic certificate is missing.", color: C.orange },
+    ],
+    analogy: "Load test passes on API shape but fails on one row of the capacity table — the adapter is fine, the parameters are not.",
+    notes: "This is the intentional 'teeth' called out on the overview stats slide.",
+  }),
+  leanTour({
+    file: "Slide.lean",
+    check: "fine_satisfies",
+    edit: "-- in Design params: slide.pitch := 400",
+    breakMsg: "s0_arith or (∀ k, m ≤ overlapAt k) fails",
+    ref: "Slide.lean L72-84",
+  }),
+  exercises({
+    paper: [
+      "With halfLen 2400, pitch 300, six holes, what is the smallest overlap? Which `k` achieves it?",
+      "Write the two obligations in `Satisfies.of_leaves` for slice 1 in English (supplier vs integrator).",
+    ],
+    lean: [
+      "Prove `500 ≤ s0.overlapAt 5` with `decide` in a scratch file, then break it with pitch 400.",
+      "`#check parts_meet_contracts` — how many arguments does it expect?",
+    ],
+    ref: "Slide.lean",
+  }),
+];
 
 // ------------------------------------------------------------------- Slide
 const slide = {
   id: "Slide", file: "Slide.lean", lines: 87, part: "D",
+  openEdge: "`req m` on `Asm.halves`; `minOverlap`/`s0_arith` → Convertible extended clause",
   question: "In extension mode, do the two halves always overlap enough to be safe?",
   slides: [
     {
@@ -227,12 +370,79 @@ const slide = {
       notes:
         "Mention that physical correctness of 500 mm is not claimed; the number is invented. What is claimed is that the formal chain from the requirement to the arithmetic is correct. Changing the pitch is a good live demo of the traceability.",
     },
-  ],
+  ].concat(slideDepth),
 };
+
+const hingeDepth = [
+  theoremCards(
+    "Headline theorems: same allocation pattern as Slide, hinge ports in a window",
+    [
+      { tag: "ALLOCATE", h: "`contracts_meet_req lo hi`", b: "Per-half hinge contracts `Ok lo hi` wired to `Hinge.req lo hi` on `Asm.halves`.", color: C.blue },
+      { tag: "PARTS", h: "`design_satisfies` / `fine_satisfies`", b: "`∀ j < detents, Ok lo hi (angleAt j)` ⇒ satisfaction coarse then fine, same as slice 1.", color: C.purple },
+      { tag: "D0", h: "`h0_arith`", b: "Detents 24°, 30°, 36° inside **[20, 40]** — proved with `omega`.", color: C.green },
+    ],
+    "Hinge.lean L35-71",
+    "Copy-paste verification template: swap overlap for angle, reuse Hierarchy glue.",
+    "The mapping slide in the overview is the cheat sheet; this card states the actual theorem names."
+  ),
+  proofSketch({
+    title: "Proof sketch: lock detents use `posAngle_lock`; folded position is separate",
+    ref: "Hinge.lean L73-89; Design L56-63",
+    steps: [
+      "A-frame `configs` use `j < detents` at nested slide hole `k = 0`.",
+      "`parts_meet_contracts` reads `posAngle j`, which equals `angleAt j` on locks (`posAngle_lock`).",
+      "Extended/stowed use `j = detents` → `foldAngle` via `posAngle_fold`, outside the A-frame window by design.",
+      "`h0_fold`: `foldAngle ≤ maxFold` certifies the folded state for Convertible / AsBuilt later.",
+    ],
+    analogy: "Separate enums for `OPERATING` vs `STORAGE` calibration — storage must not be validated against operating tolerances.",
+    notes: "README decision 14: mode-dependent `configs` are what make this sound.",
+  }),
+  theoremCards(
+    "Fold vs window: `foldAngle` and `maxFold` are not `minAngle`/`maxAngle`",
+    [
+      { tag: "FOLD", h: "`foldAngle`", b: "D0 uses 2° — counts as 'flat' for stowed/extended, not an A-frame lock.", color: C.purple },
+      { tag: "CAP", h: "`maxFold`", b: "ConvertibleReq field (5° for R0). `h0_fold` is `foldAngle ≤ maxFold` by `decide`.", color: C.orange },
+      { tag: "WINDOW", h: "`Ok lo hi`", b: "Only **lock** indices `j < detents` appear in `h0_arith`. Folded index `j = detents` is excluded.", color: C.green },
+    ],
+    "Hinge.lean L83-89",
+    "Two specs on one dial: operating range vs shipping latch position.",
+    "If someone conflates fold with detent 0, walk `configs` per mode."
+  ),
+  counterexample({
+    title: "Failed design (conceptual): force folded angle into the A-frame window",
+    ref: "Design.lean L65-78; Hinge.lean L24-33",
+    cards: [
+      { tag: "BAD IDEA", h: "Only one hinge index set", b: "If extended mode had to use angles in [20, 40], a folded ~2° ladder could not be modelled.", color: C.red },
+      { tag: "FIX", h: "Mode-dependent configs", b: "Extended allows `j = detents` (folded); A-frame allows `j < detents` (locks). Same parameters, different allowed pairs.", color: C.green },
+      { tag: "CHECK", h: "Requirement unchanged", b: "A-frame slice still states `Ok lo hi` on hinge ports in A-frame mode only.", color: C.blue },
+    ],
+    analogy: "Don't validate Hibernate's `ddl-auto=create-drop` setting against production SLA metrics — different lifecycle profile.",
+    notes: "Historical: this is the README decision 14 story; not a theorem failure but a modelling trap.",
+  }),
+  leanTour({
+    file: "Hinge.lean",
+    check: "h0_arith",
+    edit: "-- try firstAngle := 19 on a copy",
+    breakMsg: "omega fails on detent 0 below lo",
+    ref: "Hinge.lean L85-89",
+  }),
+  exercises({
+    paper: [
+      "List D0 lock angles and verify manually they lie in [20, 40].",
+      "Why does `parts_meet_contracts` case-split on half but not on detent index?",
+    ],
+    lean: [
+      "`#check h0_fold` — what inequality does it state?",
+      "Break `h0_arith` by setting `step := 10` and rebuilding.",
+    ],
+    ref: "Hinge.lean",
+  }),
+];
 
 // ------------------------------------------------------------------- Hinge
 const hinge = {
   id: "Hinge", file: "Hinge.lean", lines: 92, part: "D",
+  openEdge: "`req lo hi`; `foldAngle`/`h0_fold` vs lock window; → Convertible aFrame clause",
   question: "In A-frame mode, is the opening angle always inside the allowed window?",
   slides: [
     {
@@ -294,12 +504,87 @@ const hinge = {
       notes:
         "This is the folded-hinge position added later in the project (README decision 14). Before it, the hinge had only lock detents, so the A-frame angle window had to hold in every mode. Adding position `detents` as the folded position and making configurations mode-dependent fixed it without weakening the requirement.",
     },
-  ],
+  ].concat(hingeDepth),
 };
+
+const convertibleDepth = [
+  theoremCards(
+    "Headline theorems: conjunction of fine slices; arithmetic factors",
+    [
+      { tag: "SPEC", h: "`ConvertibleDesign.Satisfies D R`", b: "Extended fine assembly meets `Slide.req R.minOverlap` **and** A-frame fine meets `Hinge.req R.minAngle R.maxAngle`.", color: C.blue },
+      { tag: "FACTOR", h: "`satisfies_of_arith`", b: "Slide hypothesis on `k` + hinge hypothesis on `j` ⇒ `D.Satisfies R` — only `Slide.fine_satisfies` and `Hinge.fine_satisfies`.", color: C.purple },
+      { tag: "D0", h: "`D0_satisfies` / `D0_realisable`", b: "Instantiate R0 with `s0_arith` + `h0_arith`; witness all three mode assemblies inhabited.", color: C.green },
+    ],
+    "Convertible.lean L30-57",
+    "Integration gate = AND of profile test suites; each profile proof is independent.",
+    "`D0_satisfies` is the first big headline in the README scoreboard."
+  ),
+  proofSketch({
+    title: "Proof sketch: `satisfies_of_arith` is two `decide`/`omega` certificates glued",
+    ref: "Convertible.lean L39-49",
+    code: [
+      "theorem satisfies_of_arith D R",
+      "    (hs : ∀ k < holes, R.minOverlap ≤ overlapAt k)",
+      "    (hh : ∀ j < detents, Ok R.minAngle R.maxAngle (angleAt j)) :",
+      "  D.Satisfies R :=",
+      "  ⟨Slide.fine_satisfies D R.minOverlap hs,",
+      "    Hinge.fine_satisfies D R.minAngle R.maxAngle hh⟩",
+    ],
+    steps: [
+      "Unpack `Satisfies` as a conjunction of two fine-level claims.",
+      "Slide column arithmetic never mentions hinge parameters; hinge column never mentions pitch.",
+      "Changing one column's tolerance box does not reshape the other proof obligation.",
+    ],
+    analogy: "Microservices with separate health checks; the gateway returns 200 only if both are green.",
+    notes: "Capability fields in `ConvertibleReq` are for later modules — call that out so nobody thinks D0 proves reach yet.",
+  }),
+  proofSketch({
+    title: "Proof sketch: `D0_realisable` — three mode witnesses from Design",
+    ref: "Convertible.lean L52-57; Design realisable_*",
+    steps: [
+      "Extended: `realisable_extension_fine` (needs holes > 0).",
+      "A-frame: `realisable_aframe_fine` (needs detents > 0).",
+      "Stowed: `realisable_stowed_fine` unconditionally.",
+      "Conjunction ⇒ satisfaction claims are about nonempty behaviour sets, not empty types.",
+    ],
+    analogy: "Staging deploy smoke tests per environment before running conformance suites.",
+    notes: "Pair with Requirement.Realisable from session 2.",
+  }),
+  counterexample({
+    title: "Failed integration: design can pass slice 1 and fail slice 2 (or vice versa)",
+    ref: "Convertible.lean L30-49",
+    cards: [
+      { tag: "SLIDE OK", h: "Overlap arithmetic passes", b: "`satisfies_of_arith` needs **both** `hs` and `hh`. Good overlap at every hole does not fix a bad detent angle.", color: C.orange },
+      { tag: "HINGE OK", h: "Angles in window", b: "Symmetric: perfect locks do not rescue pitch that violates `minOverlap`.", color: C.orange },
+      { tag: "CONJUNCTION", h: "`Satisfies`", b: "Type-level convertible ladder is the AND. One failed certificate blocks `D0_satisfies`-style claims.", color: C.red },
+    ],
+    analogy: "Ship checklist: passing backend load tests does not waive a failed accessibility audit.",
+    notes: "Good bridge to session 6 closing: Convertible is only constraint half of R0; capabilities come in part F.",
+  }),
+  leanTour({
+    file: "Convertible.lean",
+    check: "D0_satisfies",
+    edit: "-- weaken R0.minOverlap or break h0_arith in Hinge",
+    breakMsg: "D0_satisfies does not apply",
+    ref: "Convertible.lean L48-57",
+  }),
+  exercises({
+    paper: [
+      "Write `ConvertibleDesign.Satisfies` in English as two bullet requirements on the **same** D0 rails.",
+      "Which fields of `R0` are unused in `satisfies_of_arith`?",
+    ],
+    lean: [
+      "`#check D0_realisable` — how many conjuncts?",
+      "State the types of `hs` and `hh` in `satisfies_of_arith` without opening Slide/Hinge.",
+    ],
+    ref: "Convertible.lean",
+  }),
+];
 
 // ------------------------------------------------------------------- Convertible
 const convertible = {
   id: "Convertible", file: "Convertible.lean", lines: 59, part: "D",
+  openEdge: "AND of Slide+Hinge fine checks; `D0_realisable`; R0 capability fields → Capability/Modes",
   question: "Does one design meet the requirements of both modes at once?",
   slides: [
     {
@@ -367,12 +652,80 @@ const convertible = {
       notes:
         "Keeps the audience honest about scope: the Convertible module does not yet say anything about stowed behaviour or capabilities for the type-level design. Those come back in Modes.lean where every mode has a constraint and a capability.",
     },
-  ],
+  ].concat(convertibleDepth),
 };
+
+const asbuiltDepth = [
+  theoremCards(
+    "Headline theorems: tolerance box, worst corners, reuse type-level proofs",
+    [
+      { tag: "DATA", h: "`Tol` / `MeasuredLadder`", b: "Intervals per dimension; `Conforms` means each measurement ∈ its interval. `toDesign` projects to a nominal `ConvertibleDesign`.", color: C.gold },
+      { tag: "SLIDE", h: "`overlap_conformant`", b: "Single `WorstCaseOK` on `[halfLen.lo, pitch.hi]` lifts to every conformant slide measurement.", color: C.blue },
+      { tag: "HINGE", h: "`angle_conformant`", b: "Symmetric worst-case box on first angle + step; proves lock angles stay in `[lo, hi]`.", color: C.purple },
+      { tag: "TOP", h: "`asBuilt_satisfies`", b: "If box passes worst-case checks ⇒ any conformant individual satisfies both fine mode requirements.", color: C.green },
+    ],
+    "AsBuilt.lean L13-132",
+    "Semantic versioning range: prove once at min/max compatible versions; all instances in range inherit.",
+    "Four cards — if layout wraps, facilitator reads top two then bottom two."
+  ),
+  proofSketch({
+    title: "Proof sketch: worst-case overlap moves subtraction to one inequality",
+    ref: "AsBuilt.lean L32-52",
+    steps: [
+      "Smallest overlap: smallest `halfLen`, largest `pitch`, largest hole index `holes - 1`.",
+      "`WorstCaseOK`: `m + (holes-1)*pitch.hi ≤ halfLen.lo` — no chained nat subtraction on the conformant side.",
+      "For conformant `x`, monotonicity bounds `x`′s overlap below the nominal worst case; `omega` closes.",
+      "`asBuilt_satisfies` calls `Slide`/`Hinge` fine theorems on `x.toDesign d` — no duplicate slice proofs.",
+    ],
+    analogy: "Worst-case compiler flag matrix: one CI job on extreme flags covers the whole hyper-rectangle.",
+    notes: "Angle and stowed/fold rows follow the same monotone pattern; overview table lists D0 numbers.",
+  }),
+  theoremCards(
+    "D0 tolerance box `td0`: five `by decide` worst-case certificates",
+    [
+      { tag: "td0_slide_worst", h: "Overlap", b: "500 + 5·301 ≤ 2390", color: C.orange },
+      { tag: "td0_hinge_worst", h: "Angle", b: "20 ≤ 23 and 25+2·7 ≤ 40 (tight 39°)", color: C.purple },
+      { tag: "td0_stowed/fold", h: "Length & fold", b: "`td0_stowed_worst`, `td0_fold_worst` for max stowed and max fold angle", color: C.green },
+    ],
+    "AsBuilt.lean L139-151",
+    "Pinned regression tests for the tolerance spreadsheet — edit one hi bound and watch decide fail.",
+    "Angle margin 39° vs 40° is the teaching example on the overview mapping slide."
+  ),
+  counterexample({
+    title: "Failed individual: measurement outside the box — conformity fails before satisfaction",
+    ref: "AsBuilt.lean L13-52",
+    cards: [
+      { tag: "MEASURED", h: "halfLen = 2389 mm", b: "Below `td0.slide.halfLen.lo = 2390` — not `Conforms`.", color: C.red },
+      { tag: "NO THEOREM", h: "`overlap_conformant`", b: "Hypothesis `hc : d.Conforms x` is missing. Worst-case proof does not apply to this serial number.", color: C.crimson },
+      { tag: "PROCESS", h: "Inspection gate", b: "The model assumes conformity from metrology; garbage measurement ⇒ no certificate.", color: C.orange },
+    ],
+    analogy: "npm install outside declared `engines` range — you don't get the vendor warranty bundle.",
+    notes: "Contrast with type-level D0: nominal design can satisfy while a non-conformant unit does not.",
+  }),
+  leanTour({
+    file: "AsBuilt.lean",
+    check: "asBuilt_satisfies",
+    edit: "-- td0.slide.pitch.hi := 302 (or break td0_hinge_worst step.hi)",
+    breakMsg: "td0_*_worst or asBuilt_satisfies hypotheses fail",
+    ref: "AsBuilt.lean L125-151",
+  }),
+  exercises({
+    paper: [
+      "For overlap worst-case, explain why increasing `pitch.hi` hurts but increasing `halfLen.hi` does not fix the slide check.",
+      "If `step.hi` were 8°, would `td0_hinge_worst` still pass? Show the arithmetic.",
+    ],
+    lean: [
+      "Locate `WorstCaseOK` and restate it in English.",
+      "Trace `asBuilt_satisfies` proof term to the two `fine_satisfies` calls.",
+    ],
+    ref: "AsBuilt.lean",
+  }),
+];
 
 // ------------------------------------------------------------------- AsBuilt
 const asbuilt = {
   id: "AsBuilt", file: "AsBuilt.lean", lines: 153, part: "D",
+  openEdge: "`TolConvertible` worst corners; `toDesign` + unchanged Slide/Hinge; td0 → inspection gate",
   question: "If a real ladder is within tolerance of the design, does it still meet the requirements?",
   slides: [
     {
@@ -474,7 +827,7 @@ const asbuilt = {
       notes:
         "This closes the traceability loop on the production side: requirement, design, tolerance box, as-built individual. The only assumption added is that the measurement lies in the tolerance interval, which is a physical fact supplied from outside the model (inspection).",
     },
-  ],
+  ].concat(asbuiltDepth),
 };
 
 module.exports = { modules: [design, slide, hinge, convertible, asbuilt] };

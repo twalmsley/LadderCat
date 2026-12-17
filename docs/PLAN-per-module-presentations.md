@@ -71,15 +71,15 @@ Each per-module deck should contain:
 - When Lean changes, update the matching `content/*.js` entry and rebuild; do not fork a second narrative in Markdown slides.
 - New deep slides: either extend the module's `slides` array with a `depth: true` flag (filter later), or add `content/deep/<Module>.js` required only by a `--deep` build flag. Prefer the flag-on-same-array approach so `--only=Modes` can grow without a second source of truth.
 
-## Implementation checklist (later work)
+## Implementation checklist
 
-- [ ] Add `depth` (or similar) flag on slides; `build.js --deep` includes them.
+- [x] Add `depth` flag on slides; `build.js --deep` includes them; `--sessions` builds all 10 decks.
 - [ ] Speaker-notes export (PDF or Markdown) for facilitators.
-- [ ] One worked example deck end-to-end: **Modes** (largest file, strongest headline theorem).
-- [ ] Second example: **IES + IESModel** (ontology audience).
-- [ ] Exercise sheets as Markdown under `docs/exercises/`.
+- [x] Worked example depth: **Modes** (plus TappedExpand in session 9).
+- [x] Second example: **IES + IESModel** (session 10).
+- [x] Exercise sheets as Markdown under `docs/exercises/`.
 - [ ] Optional: short loom / recording script per session (5 bullets from `notes`).
-- [ ] Keep README roadmap and summary "not claimed" slide in sync when edges close.
+- [x] Keep README roadmap in sync with the session table; revisit summary "not claimed" when edges close.
 
 ## Success criteria
 

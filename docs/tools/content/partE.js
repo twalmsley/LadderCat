@@ -1,12 +1,80 @@
 // Part E: Process (Algebra, Process, ProcessCat) -- 12 slides.
-const { C, F, T } = require("../lib");
+const { F, T } = require("../lib");
+const { rosetta, leanTour, exercises, theoremCards, proofSketch, counterexample, C } = require("./deepCommon");
 
 const lbl = (s, str, x, y, w, h, o = {}) =>
   T(s, str, { x, y, w, h, size: o.size || 11.5, color: o.color || C.muted, bold: !!o.bold, italic: !!o.italic, align: o.align || "center", valign: o.valign || "top", margin: 0, space: 0 });
 
+const algebraDepth = [
+  theoremCards(
+    "Headline theorems: one interpreter interface and the universal property",
+    [
+      { tag: "INTERFACE", h: "`WAlg`", b: "Carrier indexed by interface; `leaf`, `par`, `connect`, `swap`, `rot` — the contract every fold must implement.", color: C.gold },
+      { tag: "FOLD", h: "`Asm.fold`", b: "Catamorphism: one clause per syntax constructor, types force wiring discipline.", color: C.blue },
+      { tag: "UNIQUE", h: "`WAlg.Hom.eq_fold`", b: "Any homomorphism out of `freeAlg` equals `fold A` on every tree — interpretation is unique.", color: C.green },
+      { tag: "COMMUTE", h: "`map_fold`", b: "Post-compose with homomorphism `f` commutes with folding: refactor-safe conversion between algebras.", color: C.purple },
+    ],
+    "Algebra.lean L15-83",
+    "Visitor interface + single `accept` traversal; refactor proofs once, reuse on spec/BOM/length.",
+    "`eq_fold` / `map_fold` are the lemmas ProcessCat uses for `bom_eq_fold` and `totalLen_bom`."
+  ),
+  proofSketch({
+    title: "Proof sketch: `eq_fold` — homomorphism equations induct on the tree",
+    ref: "Algebra.lean L65-83",
+    steps: [
+      "Goal: homomorphism `h : freeAlg ⟶ A` agrees with `fold A` on all assemblies.",
+      "Induct on `Asm`: each case rewrites using `map_leaf`, `map_par`, etc. — the homomorphism laws.",
+      "Base `leaf`: both sides apply `h` to the generator; definitionally `fold A (.leaf c)`.",
+      "Inductive steps: IH for children, then one `map_*` equation pushes `h` through the constructor.",
+    ],
+    analogy: "Proving two JSON serializers agree by structural recursion — same cases, same field laws.",
+    notes: "Do not read tactics; the audience only needs 'induction on syntax, one law per node'.",
+  }),
+  rosetta(
+    [
+      ["`WAlg`", "Algebra over coloured operad", "Visitor / tagless-final: one method per node, result type indexed by ports"],
+      ["`freeAlg`", "Initial / free algebra", "AST stored as itself — `fold freeAlg` is identity"],
+      ["`WAlg.Hom`", "Algebra homomorphism", "Structure-preserving map between interpreters; `map_par` etc."],
+      ["`eq_fold`", "Universal property of initial algebra", "Any interpretation is uniquely `fold`"],
+    ],
+    "Algebra.lean L24-83",
+    "CT column is optional; the right column is how working engineers should read the file."
+  ),
+  counterexample({
+    title: "Failed interpreter: `par` that drops a branch breaks `map_fold`",
+    ref: "Algebra.lean L76-83; ProcessCat bomAlg",
+    cards: [
+      { tag: "BUG", h: "Lazy `par`", b: "If `par` returned only the left BOM, `map_fold` would fail on `.par` nodes — homomorphism law violated.", color: C.red },
+      { tag: "CORRECT", h: "`bomAlg.par`", b: "Multiset sum `s + t` keeps all leaves; wiring nodes leave BOM unchanged.", color: C.green },
+      { tag: "TEST", h: "Compile-time", b: "Wrong `map_par` proof obligation does not close — you cannot silently ship a broken visitor.", color: C.blue },
+    ],
+    analogy: "Aggregate reducer that forgot to merge one child branch — property tests on `par` catch it immediately.",
+    notes: "Link to Process.bom_expand: expansion is functorial because BOM is a homomorphism.",
+  }),
+  leanTour({
+    file: "Algebra.lean",
+    check: "WAlg.Hom.map_fold",
+    edit: "-- break a map_par case in totalLenHom (ProcessCat) to see map_fold fail",
+    breakMsg: "map_par proof does not unify",
+    ref: "Algebra.lean L76-83",
+  }),
+  exercises({
+    paper: [
+      "Draw the commuting square for `map_fold` with `bomAlg` and `lenAlg` (labels only, no Lean).",
+      "Why must `Carrier` be indexed by `Iface` instead of a single type?",
+    ],
+    lean: [
+      "`#check WAlg.Hom.eq_fold` — what is `freeAlg`?",
+      "Fold a tiny hand-built `Asm` with `bomAlg` and with `lenAlg`; compare results.",
+    ],
+    ref: "Algebra.lean",
+  }),
+];
+
 // ------------------------------------------------------------------- Algebra
 const algebra = {
   id: "Algebra", file: "Algebra.lean", lines: 85, part: "E",
+  openEdge: "`WAlg`/`fold` for Behaviour.eval, Process.bom, ProcessCat `lenAlg`",
   question: "What do evaluation, bill of parts and total length have in common, and why is the assembly syntax special?",
   slides: [
     {
@@ -121,8 +189,76 @@ const algebra = {
       notes:
         "This is the universal property of an initial algebra, stated for this syntax. The commuting square is the practical consequence: `totalLenHom.map_fold` in ProcessCat is used to turn a bill-of-parts computation into a length computation without reconstructing the parts.",
     },
-  ],
+  ].concat(algebraDepth),
 };
+
+const processDepth = [
+  theoremCards(
+    "Headline theorems: linear stock, BOM stability, plan covers manifest",
+    [
+      { tag: "LINEAR", h: "`step_conserves` / `plan_conserves`", b: "Every cut preserves `Stock.totalLen` — multiset accounting, no creation/destruction.", color: C.gold },
+      { tag: "BOM", h: "`Asm.bom_expand`", b: "Decomposing leaves does not change the parts multiset if each leaf's `bom` is stable.", color: C.teal },
+      { tag: "MANIFEST", h: "`half_bom`", b: "Concrete half-ladder bill: two rails 2400, one rung 400.", color: C.blue },
+      { tag: "COVER", h: "`plan_covers_bom`", b: "`Asm.halfIn.bom ≤ finalStock` after `plan_for_half` — manifest ⊆ factory output.", color: C.green },
+    ],
+    "Process.lean L51-124",
+    "Build log must multiset-contain the artefact manifest; total mm conserved like a ledger.",
+    "`decomp_bom` / `halves_bom_stable` tie hierarchy to the same manifest."
+  ),
+  proofSketch({
+    title: "Proof sketch: `plan_conserves` — induction on the reflexive-transitive closure",
+    ref: "Process.lean L51-62",
+    steps: [
+      "Each `Step` removes one item, inserts produced part + offcut, lengths sum to the original item length.",
+      "`rest` in the multiset is unchanged — tensor with the rest of the factory floor.",
+      "`ReflTransGen` chains equalities; total length is invariant along any `Plan`.",
+      "Separate lemma: `plan_covers_bom` is position check on multisets after exhibiting `plan_for_half`.",
+    ],
+    analogy: "Double-entry bookkeeping: every transaction moves value between accounts; the ledger total is constant.",
+    notes: "Kerf ignored by design — say it aloud so fabricators do not over-interpret conservation.",
+  }),
+  proofSketch({
+    title: "Proof sketch: `bom_expand` — BOM is unchanged under leaf expansion",
+    ref: "Process.lean L84-99",
+    steps: [
+      "Induct on assembly shape; `par` adds BOMs because `bomAlg.par` is multiset `+`.",
+      "`connect`, `swap`, `rot` leave BOM unchanged — wiring does not mint parts.",
+      "Hypothesis `∀ c, (σ c).bom = c.bom` for expanded leaves; `decomp_bom` instantiates σ = `Comp.decomp`.",
+      "`halves_bom_stable`: coarse half and fine expanded half share the same manifest.",
+    ],
+    analogy: "Refactoring that splits one class into two files without changing the packaged JAR contents.",
+    notes: "This is why `halfIn.bom` matches the fine expansion used in design proofs.",
+  }),
+  counterexample({
+    title: "Failed plan: final stock missing a rail — `plan_covers_bom` does not apply",
+    ref: "Process.lean L111-124",
+    cards: [
+      { tag: "CHEAT", h: "Invent a rail", b: "If the last stock multiset had only one `rail 2400` plus rung, you cannot prove `halfIn.bom ≤ finalStock`.", color: C.red },
+      { tag: "CHECK", h: "`plan_covers_bom`", b: "Needs a real `Plan` ending at `finalStock` with both rails and the rung present — `by decide` on multiset inclusion.", color: C.crimson },
+      { tag: "CONSERVE", h: "Still linear", b: "A bogus plan might conserve length but fail cover — conservation ≠ correct BOM.", color: C.orange },
+    ],
+    analogy: "CI produces artefacts with correct byte size hash but wrong filenames — checksum ≠ manifest match.",
+    notes: "Contrast `plan_conserves` (necessary) with `plan_covers_bom` (what the design actually needs).",
+  }),
+  leanTour({
+    file: "Process.lean",
+    check: "plan_covers_bom",
+    edit: "-- change finalStock to drop one rail 2400",
+    breakMsg: "decide fails on multiset ≤",
+    ref: "Process.lean L111-124",
+  }),
+  exercises({
+    paper: [
+      "Walk the three cuts in `plan_for_half` and verify length balance 6450 = 5200 + 1250.",
+      "Why is stock a multiset rather than a list?",
+    ],
+    lean: [
+      "`#check half_bom` — compare to `Asm.halfIn.bom`.",
+      "State the type of `Plan` in one English sentence.",
+    ],
+    ref: "Process.lean",
+  }),
+];
 
 // ------------------------------------------------------------------- Process
 const stockBar = (s, D, x, y, scale, parts) => {
@@ -137,6 +273,7 @@ const stockBar = (s, D, x, y, scale, parts) => {
 
 const proc = {
   id: "Process", file: "Process.lean", lines: 126, part: "E",
+  openEdge: "`Stock`/`Step`/`Plan`; `half_bom`+`plan_covers_bom` — packaged in ProcessCat `Res`",
   question: "How do we describe turning raw tube into the parts the design needs, and prove nothing is invented?",
   slides: [
     {
@@ -239,12 +376,79 @@ const proc = {
       notes:
         "This is design to process: the design side fixes what parts are needed (BOM, a fold of the assembly); the process side must produce at least that. 'At least' because there are also offcuts. The `decomp_bom` lemma shows the half's fine decomposition has the same parts list as the coarse half, so the BOM is stable across hierarchy levels.",
     },
-  ],
+  ].concat(processDepth),
 };
+
+const processcatDepth = [
+  theoremCards(
+    "Headline theorems: folds coincide; length is functorial; half-ladder plan is a morphism",
+    [
+      { tag: "FOLD", h: "`Asm.bom_eq_fold`", b: "Hand-written `Asm.bom` equals `fold bomAlg` — same trick as `eval_eq_fold`.", color: C.gold },
+      { tag: "HOM", h: "`Asm.totalLen_bom`", b: "`t.bom.totalLen = t.fold lenAlg` via `totalLenHom.map_fold`.", color: C.orange },
+      { tag: "FUNCTOR", h: "`lenFunctor`", b: "Maps `Res` to lengths; morphisms are equalities from `plan_conserves`; monoidal on `⊗`.", color: C.blue },
+      { tag: "FACTORY", h: "`half_plan_morphism`", b: "`∃` arrow `rawStock → halfIn.bom ⊗ waste`; `half_length_balance` reads totals.", color: C.green },
+    ],
+    "ProcessCat.lean L59-179",
+    "Same AST, three interpreters; conservation packaged as functoriality to a one-object numeric category.",
+    "Names line up with the overview ProcessCat slide — this is the formal backup."
+  ),
+  proofSketch({
+    title: "Proof sketch: `lenFunctor` — in discrete ℕ, functoriality **is** conservation",
+    ref: "ProcessCat.lean L149-165",
+    steps: [
+      "Objects: stocks; morphisms: existence of a `Plan` (preorder `Res`).",
+      "Target category has only `eqToHom` between equal naturals — no fake arrows.",
+      "Map each plan to `eqToHom (plan_conserves f)`; proof obligation is exactly length preservation.",
+      "Monoidal instance: `⊗` on stocks maps to `+` on lengths (`Stock.totalLen_add`).",
+    ],
+    analogy: "Prometheus metric that must be invariant along allowed transitions — if it changes, the edge was not a valid plan.",
+    notes: "Non-cartesian: no diagonal copy — tie to overview 'cannot use a tube twice'.",
+  }),
+  rosetta(
+    [
+      ["`Res`", "Monoidal preorder / resource theory", "Stock multiset with `s ≤ t` iff some plan turns `s` into `t`"],
+      ["`⊗`", "Monoidal product", "Disjoint union of inventory bags"],
+      ["`lenFunctor`", "Monoidal functor", "Ledger homomorphism to `(ℕ, +)`"],
+      ["No copy/delete", "Non-cartesian monoidal", "No duplicate-tube or trash morphisms — linear resources"],
+    ],
+    "ProcessCat.lean L102-165",
+    "Resource-theory vocabulary is optional; Rust ownership / chemical stoichiometry is enough."
+  ),
+  counterexample({
+    title: "Failed accounting: if `totalLen_add` were wrong, `lenFunctor` would not compile",
+    ref: "ProcessCat.lean L76-95",
+    cards: [
+      { tag: "LAW", h: "`Stock.totalLen_add`", b: "The only non-`rfl` homomorphism law for `totalLenHom` — union length is sum.", color: C.blue },
+      { tag: "BREAK", h: "Fake `map_par`", b: "Returning `s.totalLen` instead of `s+t` breaks `map_fold` for `par` nodes.", color: C.red },
+      { tag: "PAYOFF", h: "Functor", b: "Once laws hold, `half_length_balance` is bookkeeping on numbers, not a new factory argument.", color: C.green },
+    ],
+    analogy: "Metric label cardinality rules: sum over partitions must equal the whole — mis-implemented `+` breaks the exporter.",
+    notes: "Connect back to Algebra `map_fold` exercise.",
+  }),
+  leanTour({
+    file: "ProcessCat.lean",
+    check: "half_length_balance",
+    edit: "-- break rawStock or waste definition",
+    breakMsg: "half_plan_morphism or decide on finalStock_eq fails",
+    ref: "ProcessCat.lean L167-179",
+  }),
+  exercises({
+    paper: [
+      "Explain why `lenFunctor` targets a category with only identity arrows between equal objects.",
+      "Write `half_length_balance` as one arithmetic line with the session's 6450/5200/1250 numbers.",
+    ],
+    lean: [
+      "`#check Asm.bom_eq_fold` on a small assembly.",
+      "Find the `Monoidal` instance for `lenFunctor` — which lemmas are `rfl`?",
+    ],
+    ref: "ProcessCat.lean",
+  }),
+];
 
 // ------------------------------------------------------------------- ProcessCat
 const processcat = {
   id: "ProcessCat", file: "ProcessCat.lean", lines: 180, part: "E",
+  openEdge: "`bom_eq_fold`/`lenFunctor`; `Res` monoidal preorder — ties Process plans to numeric ledger",
   question: "Can the process side be seen as the same kind of algebra, and as a proper category with conservation laws?",
   slides: [
     {
@@ -350,7 +554,7 @@ const processcat = {
       notes:
         "Key explanation for non-category theorists: the target category has only identity arrows between equal numbers, so to be a functor, the map must send every plan between stocks to an equality of totals. That is conservation. The 'monoidal' part says the total of a union is the sum of the totals. Together they package the two accounting laws into one structure.",
     },
-  ],
+  ].concat(processcatDepth),
 };
 
 module.exports = { modules: [algebra, proc, processcat] };

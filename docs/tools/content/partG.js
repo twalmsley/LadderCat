@@ -1,5 +1,6 @@
 // Part G: Semantic target (IES, IESModel) -- 8 slides.
 const { C, F, T } = require("../lib");
+const { rosetta, leanTour, exercises, theoremCards, proofSketch, counterexample } = require("./deepCommon");
 
 const lbl = (s, str, x, y, w, h, o = {}) =>
   T(s, str, { x, y, w, h, size: o.size || 11.5, color: o.color || C.muted, bold: !!o.bold, italic: !!o.italic, align: o.align || "center", valign: o.valign || "top", margin: 0, space: 0 });
@@ -7,6 +8,7 @@ const lbl = (s, str, x, y, w, h, o = {}) =>
 // ------------------------------------------------------------------- IES
 const ies = {
   id: "IES", file: "IES.lean", lines: 136, part: "G",
+  openEdge: "Fragment only: no events, powertypes, periods, or 4D bounding states; `OperationRealisation` is defined but full BIM export is not claimed.",
   question: "What ontology shape must any semantic target satisfy, so that kinds, parts and operating states land in the right places?",
   slides: [
     {
@@ -102,12 +104,105 @@ const ies = {
       notes:
         "OperationRealisation is the bridge from Operation.lean's Cfg/Move world into the ontology. IESModel will instantiate it with Ind.st c for every Cfg. The theorem OperationRealisation.state_isPartOf is free once stateOf_isPartOf holds.",
     },
+    {
+      depth: true,
+      layout: "compare",
+      title: "Ontology audience: what this fragment covers — and what we tell integrators we omit",
+      ref: "IES.lean L8-27; README roadmap",
+      left: {
+        h: "In scope for ladder-cat",
+        color: C.green,
+        pts: [
+          "Classes under Entity / Asset; product kinds as local subclasses.",
+          "`isPartOf` for assemblies; `isStateOf` for operating configurations.",
+          "Typed individuals + `PartsFidelity` multiset check against wiring fold.",
+        ],
+      },
+      right: {
+        h: "Explicitly not in fragment",
+        color: C.orange,
+        pts: [
+          "Events, powertypes, periods, 4D bounding states.",
+          "Full product lifecycle BIM — only enough to type-check the pattern.",
+          "Physical properties (mass, strength) — still arithmetic elsewhere.",
+        ],
+      },
+      mid: "⊂",
+      analogy: "Publishing an OpenAPI subset for one microservice: valid consumers know which endpoints exist and which are out of scope.",
+      notes: "Set expectations for ontology stakeholders early. The value is a **checkable contract**, not IES completeness.",
+    },
+    theoremCards(
+      "Headline theorems: fragment axioms, monotone kinds, parts fidelity",
+      [
+        { tag: "CONTRACT", h: "`IESFragment` fields", b: "subClass transitivity, `member_up`, `asset_sub_entity`, `stateOf_domain`, `stateOf_isPartOf`, `state_has_whole`.", color: C.blue },
+        { tag: "FUNCTOR", h: "`KindInterp.mono`", b: "`IsA` on kinds ⇒ `subClassOf` in ontology — hierarchy cannot be inverted.", color: C.teal },
+        { tag: "INTEGRITY", h: "`PartsFidelity`", b: "Named parts multiset = `kindAlg` fold; each individual typed and `isPartOf` whole.", color: C.green },
+        { tag: "STATES", h: "`OperationRealisation.state_isPartOf`", b: "Every config state is a temporal part of the ladder individual.", color: C.orange },
+      ],
+      "IES.lean L33-134",
+      "Schema contract + ORM mapping invariants — the theorems integrators would put in CI.",
+      "Honesty: fragment is minimal; axioms are what ies-common.ttl expects for this slice."
+    ),
+    proofSketch({
+      title: "Proof sketch: `KindInterp.mono` and `state_isPartOf`",
+      ref: "IES.lean L74-134",
+      steps: [
+        "`KindInterp.mono`: given `IsA k₁ k₂`, map to `subClassOf (cls k₁) (cls k₂)` — preserves preorder of kinds.",
+        "`toFunctor`: thin category of kinds → classes; identities and composition from transitivity.",
+        "`PartsFidelity`: definitional equality `kinds_eq` on multisets — no proof search, decide or rfl.",
+        "`state_isPartOf`: `isStateOf` sub-property of `isPartOf` + universal quantifier over configs.",
+      ],
+      analogy: "Foreign-key constraints + subtype checking in a warehouse schema — violations fail at ingest, not at query time.",
+      notes: "IESModel supplies the witness that these are consistent together.",
+    }),
+    counterexample({
+      title: "Counterexample mindset: what breaks without fragment axioms",
+      ref: "IES.lean L33-52",
+      cards: [
+        { tag: "NO member_up", h: "Orphan typing", b: "Instance typed only as local kind, not entailed as Entity — export rejected.", color: C.red },
+        { tag: "NO state_has_whole", h: "Floating state", b: "Operating configuration not linked to whole-life element — violates IES state pattern.", color: C.red },
+        { tag: "BAD mono", h: "Inverted hierarchy", b: "Rail kind subclass of Ladder kind — contradicts ProductKind facts.", color: C.orange },
+      ],
+      analogy: "JSON Schema `oneOf` violations — data that looks fine locally but fails enterprise validation.",
+      notes: "Not formal countermodels in Lean — pedagogical failures ontology owners recognise.",
+    }),
+    rosetta(
+      [
+        ["Kind hierarchy", "`ProductKind`, `IsA`", "Local class tree under Asset"],
+        ["Thin functor", "`KindInterp.toFunctor`", "ORM mapping that preserves `extends` / `implements` order"],
+        ["Assembly fold", "`kindAlg`", "BOM multiset predicted by wiring tree"],
+        ["Parts list check", "`PartsFidelity`", "Row-level audit: individuals match BOM prediction"],
+        ["Operating cfg", "`Cfg`, `stateOfCfg`", "State individual `isStateOf` the ladder entity"],
+      ],
+      "IES.lean L74-134",
+      "Rosetta for ontology engineers — CT column is optional vocabulary."
+    ),
+    leanTour({
+      file: "IES.lean",
+      check: "KindInterp.toFunctor",
+      edit: "-- break KindInterp.mono on one IsA edge",
+      breakMsg: "mono or toFunctor goal fails",
+      ref: "IES.lean L74-95",
+    }),
+    exercises({
+      paper: [
+        "Map a fictional kind `spreaders` under `halfLadder` on paper: list `cls`, one `subClassOf` edge, and where `isPartOf` attaches.",
+        "Which `IESFragment` axiom fires when you type a `State` individual?",
+      ],
+      lean: [
+        "Sketch fields needed for a `KindInterp` instance on a toy fragment (three kinds).",
+        "Optional: read `PartsFidelity` type and narrate what `kinds_eq` checks.",
+      ],
+      ref: "IES.lean; workshop",
+      notes: "Exercise 1 is the ontology-audience deliverable — no Lean required.",
+    }),
   ],
 };
 
 // ------------------------------------------------------------------- IESModel
 const iesModel = {
   id: "IESModel", file: "IESModel.lean", lines: 162, part: "G",
+  openEdge: "Finite `ladderIES` covers inner-half parts fidelity only; outer half is a leaf individual; no events — full-ladder parts and timeline export remain roadmap.",
   question: "Is the fragment inhabited, and does the concrete ladder land inside it with modes and reachability intact?",
   slides: [
     {
@@ -209,6 +304,92 @@ const iesModel = {
       notes:
         "reachable_conform composes Reach.safe with ladderOps and modes_hold_D0. Close Part G by stressing honesty: the fragment and the finite model are enough to show the pattern, not enough to claim a full IES export of a product. The per-module series can deepen events and full-ladder parts later.",
     },
+    theoremCards(
+      "Headline theorems: consistency, parts check, mode and move conformance",
+      [
+        { tag: "CONSISTENCY", h: "`ladderIES : IESFragment`", b: "Finite classes/individuals — if it compiles, fragment axioms are satisfiable.", color: C.blue },
+        { tag: "PARTS", h: "`innerHalfParts : PartsFidelity`", b: "Rails + rung individuals match `kindAlg` on `Asm.halfIn` — `kinds_eq` by `decide`.", color: C.teal },
+        { tag: "MODES", h: "`ladderOps_conform`", b: "Each `Cfg` state is `isStateOf` ladder and `Mode.Holds D0 R0` for its mode — imports `modes_hold_D0`.", color: C.green },
+        { tag: "DYNAMICS", h: "`move_conform` / `reachable_conform`", b: "Safe moves and reachable configs stay in safe, typed states with mode support.", color: C.orange },
+      ],
+      "IESModel.lean L24-160",
+      "Fixture graph that proves the schema contract is inhabited and linked to requirements.",
+      "Stress limits card verbally: inner half only; no events."
+    ),
+    proofSketch({
+      title: "Proof sketch: `ladderOps_conform` — ontology row tracks the same gate as Modes",
+      ref: "IESModel.lean L129-146",
+      code: [
+        "def ladderOps : OperationRealisation ladderIES where",
+        "  entity := Ind.ladder",
+        "  stateOfCfg c := Ind.st c",
+        "  stateOf_cfg c := ... -- isStateOf proofs",
+        "",
+        "theorem ladderOps_conform c :",
+        "  Mode.Holds D0 R0 (c.mode) := ...",
+      ],
+      steps: [
+        "Each `Ind.st c` is built as a `State` individual with `isStateOf` the ladder.",
+        "`state_isPartOf` gives `isPartOf` for free from fragment axiom.",
+        "Mode claim: `exact modes_hold_D0 (c.mode)` — no duplicate arithmetic.",
+        "Same `D0`/`R0` golden master as Part F Modes deck.",
+      ],
+      analogy: "Staging and production both point at the same container image digest — status page and test suite agree.",
+      notes: "This is the integration slide between Parts F and G.",
+    }),
+    proofSketch({
+      title: "Proof sketch: `reachable_conform` composes reachability with ontology + modes",
+      ref: "IESModel.lean L148-160",
+      steps: [
+        "Start from `Reach.safe` / reachability on configurations.",
+        "For each reachable `c`, apply `ladderOps_conform` — state typing + `Mode.Holds`.",
+        "Move step: `move_conform` shows successor config still safe and conformant.",
+        "No new ontology axioms — purely composition of prior lemmas.",
+      ],
+      analogy: "Stateful API walkthrough: every HTTP transition lands in a row that still satisfies the DB constraints.",
+      notes: "Optional: draw init → moves → safe set overlapping with States table.",
+    }),
+    counterexample({
+      title: "Honesty slide: model limits (not bugs)",
+      ref: "IESModel.lean L24-94; README",
+      cards: [
+        { tag: "PARTS", h: "Inner half only", b: "`innerHalfParts` — no `PartsFidelity` for full ladder or outer-half decomposition.", color: C.orange },
+        { tag: "INDIVIDUALS", h: "Outer half leaf", b: "One `halfLadder` individual, not rails — intentional simplification.", color: C.slate },
+        { tag: "TIMELINE", h: "No events", b: "States exist; moves are not exported as IES events — roadmap item.", color: C.red },
+      ],
+      analogy: "Seed database for demos: referential integrity holds, production catalog is larger.",
+      notes: "Pair with summary trust-boundary slide. Closing the gaps is extension work, not a flaw in the proofs shown.",
+    }),
+    rosetta(
+      [
+        ["Finite model", "`ladderIES`, `Ind`, `Cl`", "In-memory fixture implementing the repository interface"],
+        ["Kind map instance", "`ladderKinds`", "Production ORM config for this product line"],
+        ["Parts audit", "`innerHalfParts`", "Migration test: entities match assembly BOM"],
+        ["Reach × ontology", "`reachable_conform`", "Every reachable node valid in asset register"],
+      ],
+      "IESModel.lean",
+      "Second worked-example Rosetta — link back to Modes `modes_hold_D0`."
+    ),
+    leanTour({
+      file: "IESModel.lean",
+      check: "reachable_conform",
+      edit: "-- break innerHalfParts.kinds_eq or mis-type one rail individual",
+      breakMsg: "PartsFidelity or ladderOps proof fails",
+      ref: "IESModel.lean L99-160",
+      notes: "Also try breaking `Ind.st` typing — shows schema enforcement is live.",
+    }),
+    exercises({
+      paper: [
+        "Extend the fixture on paper: add `outerHalfParts` — list individuals, kinds, and `isPartOf` edges needed.",
+        "What theorem would break if `modes_hold_D0` failed but IES instances still compiled?",
+      ],
+      lean: [
+        "Follow `innerHalfParts.typed` / `partOf` proof structure for one new individual.",
+        "Optional: `#check reachable_conform` and narrate dependency list.",
+      ],
+      ref: "IESModel.lean; workshop",
+      notes: "Emphasise dependency on Modes — ontology without requirements gate would be hollow decoration.",
+    }),
   ],
 };
 

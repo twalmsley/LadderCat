@@ -1,5 +1,6 @@
 // Part B: Hierarchy (Hierarchy, Joint) -- 7 slides.
 const { C, F, T } = require("../lib");
+const { rosetta, leanTour, exercises, theoremCards, proofSketch, counterexample } = require("./deepCommon");
 
 // ------------------------------------------------------------------- Hierarchy
 const hierarchy = {
@@ -112,7 +113,118 @@ const hierarchy = {
       notes:
         "The three theorems are each two or three lines because all work is done by `eval_expand`. `eval_expand_mono` is the useful one in practice: it is how a coarse contract (an upper bound for the half-ladder) is discharged by the fine rails and rung.",
     },
+    theoremCards(
+      "Depth: hierarchy theorems (full statements)",
+      [
+        {
+          tag: "LAW",
+          h: "Asm.eval_expand",
+          b:
+            "`theorem Asm.eval_expand (σ : (c : Comp) → Asm c.ports) (A : Assign) (t : Asm i) : " +
+            "(t.expand σ).eval A = t.eval (fun c => (σ c).eval A)` — five cases on `t`.",
+        },
+        {
+          tag: "COARSEN",
+          h: "Asm.coarsen",
+          b: "`def Asm.coarsen σ fine := fun c => (σ c).eval fine` — coarse leaf behaviour is **defined**, not axiomatised.",
+        },
+        {
+          tag: "TRANSFER",
+          h: "Satisfies.of_expansion",
+          b:
+            "`(h : Satisfies (coarsen σ fine) t R) → Satisfies fine (t.expand σ) R` — rewrite with `eval_expand`.",
+        },
+        {
+          tag: "REAL + MONO",
+          h: "expand_iff & eval_expand_mono",
+          b:
+            "`Realisable.expand_iff` (iff of nonempty behaviours). " +
+            "`eval_expand_mono : (∀ c, (σ c).eval A ≤ B c) → (t.expand σ).eval A ≤ t.eval B`.",
+          color: C.green,
+        },
+      ],
+      "Hierarchy.lean L18-54",
+      "Inlining commutes with evaluation — the refinement proof obligation collapses to one lemma.",
+      "eval_expand is the hinge; other three are short corollaries — say that loudly.",
+    ),
+    proofSketch({
+      title: "Depth: eval_expand — what induction checks",
+      ref: "Hierarchy.lean L19-26",
+      code: [
+        "theorem Asm.eval_expand ... (t : Asm i) :",
+        "  (t.expand σ).eval A",
+        "    = t.eval (fun c => (σ c).eval A) := by",
+        "  induction t with",
+        "  | leaf c => rfl",
+        "  | par ... => simp [expand, eval, ih]",
+        "  | connect ... => simp [expand, eval, ih]",
+      ],
+      steps: [
+        "Leaf: expanding substitutes `σ c`; eval applies `A` — both sides reduce to `(σ c).eval A`.",
+        "par/connect/swap/rot: `expand` and `eval` recurse in parallel; IH is exactly the needed equality on subtrees.",
+        "No new behaviour axioms — purely syntax-driven rewriting.",
+        "Satisfies.of_expansion is `unfold + rw [eval_expand] + exact h` — proof maintenance stays local.",
+      ],
+      analogy:
+        "Compiler correctness for inlining: big-step semantics commute with unfolding function bodies.",
+      notes:
+        "Mention operad only on Rosetta slide; here stay with 'substitution on AST'.",
+    }),
+    counterexample({
+      title: "Depth: when hierarchy arguments fail",
+      ref: "Hierarchy.lean L34-39; Wiring expand typing",
+      cards: [
+        {
+          tag: "SIG",
+          h: "Wrong σ interface",
+          b: "`σ c` must have ports `c.ports`. Substituting a rail assembly for a rung leaf is a **type error** on `expand`.",
+        },
+        {
+          tag: "MANUAL",
+          h: "Hand-written coarse behaviour",
+          b: "Skip `coarsen` and guess inner-half table — fine proof may still work, but coarse contracts no longer sound w.r.t. rails.",
+        },
+        {
+          tag: "MONO",
+          h: "Missing eval_expand_mono",
+          b: "Fine rails meet coarse contracts individually, but eval_mono chain broken — Slide.lean-style discharge fails at expand.",
+        },
+      ],
+      analogy:
+        "Facade drift: public API documented separately from implementation until a contract test compares them.",
+      notes:
+        "First card is the positive story of typing — failed substitution never reaches eval_expand.",
+    }),
+    rosetta(
+      [
+        ["`Asm.expand`", "Operadic substitution", "Inline each leaf with a same-interface sub-assembly"],
+        ["`eval_expand`", "Algebra homomorphism law", "Evaluate after inline = inline evaluations then eval"],
+        ["`coarsen`", "Abstraction / facade", "Coarse Assign derived from fine implementations"],
+        ["`of_expansion`", "Refinement preservation", "Proof on abstract graph ⇒ proof on refined graph"],
+      ],
+      "Hierarchy.lean L3-12",
+      "Substitution + homomorphism is the minimum vocabulary; operad is the Mathlib label.",
+    ),
+    leanTour({
+      file: "Hierarchy.lean",
+      check: "Asm.eval_expand",
+      edit: "-- in leaf case, break goal with `simp only [Asm.eval]` mismatch",
+      breakMsg: "induction leaf case does not close",
+      ref: "Hierarchy.lean L19-26",
+    }),
+    exercises({
+      paper: [
+        "Draw coarse `connect(par inner outer)` and σ mapping halves to `ladderPart` traces. Where is wiring above the leaf unchanged?",
+        "Explain in English why `Satisfies.of_expansion` needs no new physics — only `eval_expand`.",
+      ],
+      lean: [
+        "`#check Realisable.expand_iff` — which direction would you use to show fine design is non-vacuous?",
+        "Skim `Asm.eval_expand_mono` and relate to Slide.lean coarse contracts.",
+      ],
+      ref: "Hierarchy.lean; Slide.lean",
+    }),
   ],
+  openEdge: "`expand` is declared with `Asm` in Wiring; this file only proves eval commutes with substitution and transfers satisfaction — no new ladder numbers.",
 };
 
 // ------------------------------------------------------------------- Joint
@@ -187,7 +299,102 @@ const joint = {
       notes:
         "Show where this is called from Design.lean: `halfIn_iff` and `halfOut_iff` each start with `ladderPart_iff`. The generic formulation means the structural argument is done once, for both slices and all three modes.",
     },
+    theoremCards(
+      "Depth: ladderPart_iff (exact characterisation)",
+      [
+        {
+          tag: "IFF",
+          h: "Full statement",
+          b:
+            "`theorem ladderPart_iff (x y : PortColor) (rail : Asm [.rungSocket, x, y]) (A : Assign) " +
+            "(hr : A .rung = {v | v.1 = v.2.1}) (v : …) : " +
+            "`v ∈ (ladderPart x y rail).eval A ↔ ∃ s, (s,…) ∈ rail.eval A ∧ (s,…) ∈ rail.eval A` — same socket value `s` on both rails.",
+        },
+        {
+          tag: "HYP",
+          h: "Rigid rung",
+          b: "`hr` is the rung leaf as `{v | left end = right end}` on `(ℕ×ℕ)²` — equality constraint, not a loose bound.",
+        },
+        {
+          tag: "PROOF",
+          h: "Mechanised",
+          b: "Proof is `simp` on `ladderPart`, `eval`, `connect`, `rot`, `swap`, `par`, `Vals.split`, `Agree` — one script, no case splits by mode.",
+        },
+      ],
+      "Joint.lean L16-23",
+      "Exact iff: no extra behaviours, no missing ones — the duality slide in the series.",
+      "Emphasise **iff** vs one-sided implication — allocation bugs show up as the ∃ side.",
+    ),
+    proofSketch({
+      title: "Depth: what simp is checking",
+      ref: "Joint.lean L21-23",
+      steps: [
+        "Expand `ladderPart` to nested `par` and `connect` — same tree Wiring defines.",
+        "`eval` pushes `Assign` through each combinator; connect adds ∃ over agreeing socket values.",
+        "Rung hypothesis `hr` identifies the two rung ends — forces a single shared value into both rail sockets.",
+        "Result packages the four open port values as ∃ one configuration `s` for both rails.",
+      ],
+      analogy:
+        "JOIN ON key with FOREIGN KEY equality: duplicate key columns collapse to one existential witness.",
+      notes:
+        "Generic in `x`,`y` — Design instantiates for slide/hinge colours on inner vs outer rails.",
+    }),
+    counterexample({
+      title: "Depth: broken joints the iff exposes",
+      ref: "Joint.lean L16-18",
+      cards: [
+        {
+          tag: "SOFT RUNG",
+          h: "Drop hr",
+          b: "Allow independent rung ends — ∃ s may fail; half behaviour over-approximates what two rails can do together.",
+        },
+        {
+          tag: "ONE RAIL",
+          h: "Asymmetric tables",
+          b: "Rail 1 allows hole 3, rail 2 hole 4 — no single `s` satisfies both members; tuple ∉ eval.",
+        },
+        {
+          tag: "IMP ONLY",
+          h: "Prove ⊂ not =",
+          b: "One-sided inclusion invents behaviours or hides impossible configs — exact iff is the regression test.",
+        },
+      ],
+      analogy:
+        "Distributed systems: two-phase commit requires the same decision record — asymmetric local states have no global witness.",
+      notes:
+        "Bridge to Behaviour connect: equality at mate is the same idea at half-ladder scale.",
+    }),
+    rosetta(
+      [
+        ["`v ∈ eval`", "Membership in relational semantics", "Row allowed by the wired assembly"],
+        ["`↔ ∃ s, …`", "Characterisation / witness", "Expose the hidden shared configuration"],
+        ["`hr` on rung", "Guard / precondition", "Schema constraint on leaf assignment"],
+        ["Exact iff", "No over-approximation", "Counterexample-driven verification friendly"],
+      ],
+      "Joint.lean L16-23",
+      "No category theory on this slide — just relational characterisation vocabulary.",
+    ),
+    leanTour({
+      file: "Joint.lean",
+      check: "ladderPart_iff",
+      edit: "-- weaken hr to `True` or break `v.1 = v.2.1`",
+      breakMsg: "iff no longer closes; simp leaves wrong goal",
+      ref: "Joint.lean L16-23",
+      notes: "Joint is tiny — good file for a first `#check` + open buffer workshop.",
+    }),
+    exercises({
+      paper: [
+        "Write the half-ladder behaviour as an SQL query: two rail tables, one rigid rung, join on socket s.",
+        "Which direction of the iff do you use when **refuting** a design (finding a counterexample row)?",
+      ],
+      lean: [
+        "Read `Design.halfIn_iff` — identify the `ladderPart_iff` invocation and instantiations of `x`,`y`.",
+        "Optional: trace which `Agree` cases appear in the simp set.",
+      ],
+      ref: "Joint.lean; Design.lean L110-134",
+    }),
   ],
+  openEdge: "Generic structural fact only — rail tables and mode-specific halves are supplied in Design.lean; no pin arithmetic here.",
 };
 
 module.exports = { modules: [hierarchy, joint] };

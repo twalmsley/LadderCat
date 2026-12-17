@@ -1,5 +1,6 @@
 // Part F: Deeper requirements (Galois, Hidden, Capability, TappedExpand, Modes) -- 22 slides.
 const { C, F, T } = require("../lib");
+const { rosetta, leanTour, exercises, theoremCards, proofSketch, counterexample } = require("./deepCommon");
 
 const lbl = (s, str, x, y, w, h, o = {}) =>
   T(s, str, { x, y, w, h, size: o.size || 11.5, color: o.color || C.muted, bold: !!o.bold, italic: !!o.italic, align: o.align || "center", valign: o.valign || "top", margin: 0, space: 0 });
@@ -7,6 +8,7 @@ const lbl = (s, str, x, y, w, h, o = {}) =>
 // ------------------------------------------------------------------- Galois
 const galois = {
   id: "Galois", file: "Galois.lean", lines: 234, part: "F",
+  openEdge: "Residual as a Galois right adjoint only when `occ c = 1`; no claimed adjoint when the same part is used twice (e.g. both rails) — relational/approximate residual is open.",
   question: "Given a requirement on the whole, what is the weakest thing we may demand of one part?",
   slides: [
     {
@@ -135,12 +137,86 @@ const galois = {
       notes:
         "`occ` counts the uses of a component in an assembly. When `occ` is 1, the evaluation map is a left adjoint in that component. When it is 2, S × S is not monotone-union-preserving: (A ∪ B) × (A ∪ B) contains A × B which is not in A × A ∪ B × B. This is a real limit of the approach, and the README records it as an honest 'not done'. For the ladder it means residual reasoning is available for the halves but not for the shared rail definition.",
     },
+    theoremCards(
+      "Headline theorems: polarity always; residual only at single-use leaves",
+      [
+        { tag: "ALWAYS", h: "`polarity_gc`", b: "Antitone Galois connection between sets of designs and sets of requirements induced by satisfaction — holds for any assembly.", color: C.blue },
+        { tag: "OCC = 1", h: "`residual_gc` + `satisfies_update_iff_le_residual`", b: "Replacing leaf `c` is sound for whole `R` **iff** the new spec `S` lies below the residual union. Sharp contract allocation.", color: C.green },
+        { tag: "APPLIED", h: "`contract_le_residual`", b: "Slide's allocated open-interface contract and the real inner half behaviour both sit below the residual for the inner half (`halves_occ_innerHalf`).", color: C.orange },
+      ],
+      "Galois.lean L51-55, L176-196, L206-230",
+      "Three API tiers: universal polarity, sharp residual where linear use holds, and an audited call site on the ladder.",
+      "Walk each card. Stress honesty: we never export `residual_gc` without `occ c = 1`. The polarity card is Mathlib's general construction — the SE value is the residual card."
+    ),
+    proofSketch({
+      title: "Proof sketch: why `S ≤ residual` is exactly soundness for one-shot leaves",
+      ref: "Galois.lean L141-196",
+      code: [
+        "def residual d c t R :=",
+        "  ⋃ S,  eval (d[c:=S]) ≤ R,  S",
+        "",
+        "theorem satisfies_update_iff_le_residual :",
+        "  Satisfies (d[c:=S]) t R ↔ S ≤ residual d c t R",
+        "",
+        "-- needs eval_update_iUnion when occ c = 1",
+      ],
+      steps: [
+        "Residual collects every spec `S` that still keeps the whole inside `R`; take the union — the **weakest** acceptable contract.",
+        "Forward: if `S` is in that family, updating `d` with `S` still meets `R` (definition).",
+        "Backward: if the update meets `R`, then `S` was one witness, so `S` is below the union.",
+        "`residual_gc` packages this as GaloisConnection: the eval map is left adjoint to residual.",
+      ],
+      analogy: "Budget rollup: the residual is the maximum line-item spend still hitting the SLA; any lower allocation is safe, any higher is not.",
+      notes: "Do not read tactics. The mathematical content is adjunction = equivalence of inequalities. `eval_update_iUnion` is the engineering lemma: wiring preserves unions when the leaf appears once.",
+    }),
+    counterexample({
+      title: "Counterexample: two uses of the same part — no residual adjoint claimed",
+      ref: "Galois.lean L84-92, README roadmap",
+      cards: [
+        { tag: "LINEAR USE", h: "Inner half once", b: "`occ innerHalf = 1` on the halves assembly — residual reasoning applies to half contracts.", color: C.green },
+        { tag: "NON-LINEAR", h: "Rail twice in `halfIn`", b: "Same `Comp.rail` on both sides: `eval` on `S₁ × S₂` is **not** union-preserving in each coordinate — `(A∪B)×(A∪B)` ⊄ `A×A ∪ B×B`.", color: C.red },
+        { tag: "HONESTY", h: "No fake residual", b: "We do not state `residual_gc` for rails. A relational or approximate weakest-precondition is an open edge.", color: C.slate },
+      ],
+      analogy: "You cannot split one shared DB connection budget across two consumers with a single scalar cap — you need a joint feasibility region, not one number.",
+      notes: "This is the trust-boundary slide for Galois. Point at halfIn in Hierarchy: two rail leaves, same component id. Residuals still work for whole halves in coarse assemblies.",
+    }),
+    rosetta(
+      [
+        ["Polarity / closed designs", "`polarity_gc`", "Batch compatibility: designs meeting all reqs in a set vs reqs met by all designs in a set"],
+        ["Residual / residuation", "`residual`, `residual_gc`", "Weakest precondition for one component's contract given a whole-level postcondition"],
+        ["Occurrence count", "`Asm.occ`", "How many times a part appears — linear-use gate for local contract allocation"],
+        ["Galois connection (name only)", "`GaloisConnection`", "Two monotone maps with `f a ≤ b ↔ a ≤ g b` — here, soundness iff below residual"],
+      ],
+      "Galois.lean; summary Rosetta",
+      "Engineers can ignore the Mathlib names if they accept: polarity is always there; residual is the budget formula when use-count is 1."
+    ),
+    leanTour({
+      file: "Galois.lean",
+      check: "satisfies_update_iff_le_residual",
+      edit: "-- in Slide.lean or a test example: weaken a contract one mm above residual",
+      breakMsg: "Satisfies goal fails or residual inequality breaks",
+      ref: "Galois.lean L186-196",
+      notes: "Pair with `contract_le_residual` if time. Warm `lake build` before the room arrives.",
+    }),
+    exercises({
+      paper: [
+        "Whole overlap must be ≥ 500 mm; other half fixed at 1800 mm. On paper, write the residual spec for the inner half's slide rails (qualitative — union of feasible intervals).",
+        "When would a single scalar 'max overlap' **not** be the residual? (Hint: two rails, same component.)",
+      ],
+      lean: [
+        "`#check @Asm.residual_gc` and `#check contract_le_residual` — confirm the types mention `occ c = 1`.",
+        "Optional: trace `halves_occ_innerHalf` in Hierarchy.lean to see the occurrence proof.",
+      ],
+      ref: "Galois.lean; workshop",
+      notes: "Accept sketches. The point is weakest vs strongest contracts, not interval arithmetic precision.",
+    }),
   ],
 };
 
 // ------------------------------------------------------------------- Hidden
 const hidden = {
   id: "Hidden", file: "Hidden.lean", lines: 189, part: "F",
+  openEdge: "Tap semantics instrument behaviour; no model of physical probes, sensors, or runtime observability beyond the list of hidden joint values.",
   question: "How can a requirement talk about a value that the wiring hides, such as the shared overlap?",
   slides: [
     {
@@ -240,12 +316,76 @@ const hidden = {
       notes:
         "This closes the loop with Modes.lean, where the requirements for each mode are `HiddenOK` statements on the closed assembly. It also sets up the capability dual in the next module, where we ask whether some hidden value reads a given number.",
     },
+    theoremCards(
+      "Headline theorems: adequacy of the tap and compositional hidden requirements",
+      [
+        { tag: "ADEQUACY", h: "`eval_iff_evalT`", b: "Plain behaviour set equals projecting tapped behaviours — instrumentation does not change observables.", color: C.blue },
+        { tag: "COMPOSITION", h: "`HiddenOK.of_leaves`", b: "Per-port leaf contracts + portwise hidden predicate ⇒ whole closed assembly meets `HiddenOK`.", color: C.green },
+        { tag: "SEMANTICS", h: "`Asm.evalT` on `connect`", b: "Each `connect` prepends one hidden entry `(matePort, sharedValue)` to the trace list.", color: C.orange },
+      ],
+      "Hidden.lean L26-78, L162-187",
+      "Tracing contract: same outputs, richer spans; requirements can quantify over spans.",
+      "Emphasise adequacy before of_leaves — without eval_iff_evalT the tap could lie."
+    ),
+    proofSketch({
+      title: "Proof sketch: `eval_iff_evalT` by structural induction on the assembly",
+      ref: "Hidden.lean L26-78",
+      steps: [
+        "Induct on `Asm`: leaf, par, connect, swap, rot.",
+        "Leaf: trace empty; behaviour unchanged.",
+        "Par: concatenate traces; bijection on pairs (v, w₁++w₂).",
+        "Connect: prepend hidden value; agree-guard ensures the recorded value matches the mated ports.",
+        "Swap/rot: reorder ports and traces in parallel — no new hidden sources.",
+      ],
+      analogy: "Refactoring to add OpenTelemetry: each case shows the business result is unchanged, only the span list grows.",
+      notes: "This is the same induction shape as Behaviour.eval. The audience should recognise one proof pattern reused everywhere.",
+    }),
+    counterexample({
+      title: "Counterexample mindset: without a tap, closed assemblies cannot state overlap",
+      ref: "Hidden.lean L1-22; Modes stowed",
+      cards: [
+        { tag: "BEFORE", h: "Open-interface convention", b: "State requirements before `connect` — works for slide halves, silent on stowed length inside closed `stowedClosed`.", color: C.orange },
+        { tag: "FAILURE MODE", h: "Hidden joint assertion", b: "No amount of open-port spec mentions the 1800 mm overlap inside a closed extension — it is existentially quantified away.", color: C.red },
+        { tag: "FIX", h: "`evalT` + `HiddenOK`", b: "Expose hidden values in the trace; requirements become ∀ over trace entries.", color: C.green },
+      ],
+      analogy: "Black-box testing cannot assert on private fields — you need a hook (tap) or test only the public API.",
+      notes: "Bridge to Modes: stowedHiddenOK is the motivating customer requirement.",
+    }),
+    rosetta(
+      [
+        ["Tapped spec", "`TSpec`, `evalT`", "Behaviour × list of (port, hidden value) — distributed trace"],
+        ["Hidden requirement", "`HiddenOK A t P`", "∀ behaviours, ∀ trace entries, predicate `P` holds — safety on internal nets"],
+        ["Adequacy", "`eval_iff_evalT`", "Conservative extension / zero behavioural change"],
+        ["Per-port invariant", "`AllPorts P`", "Schema constraint checked port-by-port on tuples"],
+      ],
+      "Hidden.lean",
+      "The right column is enough to read Modes' closed-assembly requirements."
+    ),
+    leanTour({
+      file: "Hidden.lean",
+      check: "Asm.eval_iff_evalT",
+      edit: "-- break Adequacy: drop the trace prepend in TSpec.connect case",
+      breakMsg: "eval_iff_evalT proof or statement fails",
+      ref: "Hidden.lean L56-78",
+    }),
+    exercises({
+      paper: [
+        "Write `HiddenOK` for: 'every hidden slide overlap is between 500 and 2400 mm' (predicate name + English ∀).",
+        "List which leaf contracts you would check with `of_leaves` vs which need the exact `extension_hidden_iff`.",
+      ],
+      lean: [
+        "`#check HiddenOK.of_leaves` and sketch the hypotheses for `slideP` on extensionClosed.",
+        "Optional: `hiddenOK_extension` goals in Modes.lean after this session.",
+      ],
+      ref: "Hidden.lean L162-187",
+    }),
   ],
 };
 
 // ------------------------------------------------------------------- Capability
 const capability = {
   id: "Capability", file: "Capability.lean", lines: 143, part: "F",
+  openEdge: "Capabilities are single-behaviour ∃ (`Capable` / `CanHide`); properties over *sets* of behaviours (e.g. at least n pin positions) are not captured yet.",
   question: "How do we require that the ladder can do something, rather than that it never does something wrong?",
   slides: [
     {
@@ -338,12 +478,79 @@ const capability = {
       notes:
         "These are the supporting lemmas. `CanHide` is the existential counterpart of `HiddenOK` and the one used in Modes: 'the ladder can be extended until an overlap of at most 1000 mm' and 'it can be locked at an angle between 28 and 34 degrees'. These capabilities are properties of the whole that no collection of upper-bound contracts would prove.",
     },
+    theoremCards(
+      "Headline theorems: leafwise ∃, De Morgan bridge, hidden dual",
+      [
+        { tag: "LEAFWISE", h: "`Capable.of_leaves`", b: "If each part's behaviour is **at least** its contract (`spec ≤ design`), whole capabilities transfer upward.", color: C.green },
+        { tag: "DE MORGAN", h: "`capable_iff_not_satisfies_compl`", b: "`∃ v in C` iff `¬ ∀ v outside C` — flip constraint proofs into capability proofs.", color: C.blue },
+        { tag: "HIDDEN ∃", h: "`canHide_iff_not_hiddenOK`", b: "Some trace entry satisfies `Q` iff not every hidden value satisfies `¬Q`.", color: C.orange },
+      ],
+      "Capability.lean L29-67",
+      "Feature-test logic: floors on parts, ∃ on whole, negation route from safety theorems.",
+      "This trio is what Modes reuses for `extension_canHide_iff` without redoing arithmetic."
+    ),
+    proofSketch({
+      title: "Proof sketch: `capable_iff_not_satisfies_compl` is set algebra",
+      ref: "Capability.lean L55-67",
+      code: [
+        "def Capable A t C := ∃ v, v ∈ eval A ∧ v ∈ C",
+        "def Satisfies A t R := eval A ≤ R",
+        "",
+        "theorem capable_iff_not_satisfies_compl :",
+        "  Capable A t C ↔ ¬ Satisfies A t (Cᶜ)",
+      ],
+      steps: [
+        "Expand definitions: `eval ≤ Cᶜ` means every behaviour lies outside `C`.",
+        "Negate: not all outside `C` ⇔ some inside `C` (classical logic on finite or set reading).",
+        "Same pattern for `CanHide` with `HiddenOK` and pointwise `¬Q`.",
+      ],
+      analogy: "Model checking: EF φ ≡ ¬ AG ¬φ. Prove the safety monitor, get the reachability claim by negation.",
+      notes: "Stress this is not new ladder arithmetic — it is the logical shell Modes imports.",
+    }),
+    counterexample({
+      title: "Counterexample preview: `Dshort` — every behaviour safe, no extendable witness",
+      ref: "Modes.lean L417-429",
+      cards: [
+        { tag: "∀ SAFETY", h: "`Dshort_meets_overlap_constraint`", b: "All overlaps ≥ 500 — constraint passes.", color: C.blue },
+        { tag: "∃ FEATURE", h: "`Dshort_not_extendable`", b: "No pin hole yields overlap ≤ 1000 — capability fails.", color: C.red },
+        { tag: "LESSON", h: "Need both logics", b: "Upper-bound leaf contracts + ∀ hidden checks cannot express 'can reach short extension'.", color: C.orange },
+      ],
+      analogy: "A car that never exceeds speed limit but cannot climb a hill — safety metrics green, fitness test red.",
+      notes: "Forward pointer to Modes depth slide; capability module owns the logical distinction.",
+    }),
+    rosetta(
+      [
+        ["Safety requirement", "`Satisfies`, `HiddenOK`", "∀ behaviours / ∀ trace entries — ceiling contracts on parts"],
+        ["Capability", "`Capable`, `CanHide`", "∃ witness behaviour / ∃ hidden reading — floor contracts on parts"],
+        ["Leaf composition", "`of_leaves` (both)", "Constraints: design ≤ spec; Capabilities: spec ≤ design"],
+        ["Complement flip", "`capable_iff_not_satisfies_compl`", "Reuse safety proof script after negating the predicate"],
+      ],
+      "Capability.lean",
+    ),
+    leanTour({
+      file: "Capability.lean",
+      check: "Asm.capable_iff_not_satisfies_compl",
+      edit: "-- try to prove Capable without the ≥ direction on leaf contracts",
+      breakMsg: "of_leaves or monotonicity goal fails",
+      ref: "Capability.lean L55-67",
+    }),
+    exercises({
+      paper: [
+        "Write a capability in English for A-frame: 'can lock between 28° and 34°'. Write its De Morgan dual as a ∀¬ statement on hidden angles.",
+        "Which direction of leaf inequality would you use for each?",
+      ],
+      lean: [
+        "`rw [Asm.canHide_iff_not_hiddenOK]` on a toy `Q` — one line proof obligation shape.",
+      ],
+      ref: "Capability.lean",
+    }),
   ],
 };
 
 // ------------------------------------------------------------------- TappedExpand
 const tapped = {
   id: "TappedExpand", file: "TappedExpand.lean", lines: 195, part: "F",
+  openEdge: "`HiddenOK.expand_of` needs leaf-side checks on decompositions; no converse — dead inner behaviours do not constrain the whole (README).",
   question: "When a part is refined into a sub-assembly, what happens to the hidden values?",
   slides: [
     {
@@ -442,12 +649,74 @@ const tapped = {
       notes:
         "`expand_of` has no converse because 'each decomposition meets the constraint on its own' is stronger than needed: the decomposition (for example a rail) may have behaviours that never occur in any behaviour of the whole assembly (dead behaviours), and a constraint that fails there does not fail the whole. This is the only direction of the pair that is not an iff, and the README records it as a known limit.",
     },
+    theoremCards(
+      "Headline theorems: expand traces, lift hidden constraints, lift capabilities",
+      [
+        { tag: "COMPOSE", h: "`Asm.evalTL_expand`", b: "Expand substitution commutes with tapped evaluation — fine trace = evaluate decompositions then plug in.", color: C.teal },
+        { tag: "∀ LIFT", h: "`HiddenOK.of_expand`", b: "Fine joint constraint ⇒ coarse (trace containment via lift).", color: C.blue },
+        { tag: "∀ DECOMPOSE", h: "`HiddenOK.expand_of`", b: "Coarse + each **used** decomposition OK ⇒ fine. No full converse.", color: C.orange },
+        { tag: "∃ LIFT", h: "`CanHide.expand_of_coarse`", b: "Coarse capability witness lifts to fine without extra leaf hypotheses.", color: C.crimson },
+      ],
+      "TappedExpand.lean L26-193",
+      "Hierarchy for traces: same expand-then-transfer pattern as Behaviour.",
+      "Four cards — mention `evalT_lift` / `evalT_decompose` as the simulation story behind of_expand / expand_of."
+    ),
+    proofSketch({
+      title: "Proof sketch: lift and decompose partition fine hidden values",
+      ref: "TappedExpand.lean L68-163",
+      steps: [
+        "`evalT_lift`: induct — coarse pair `(v,w₀)` simulates into fine with `w₀` embedded in longer trace.",
+        "`evalT_decompose`: each hidden `h` in fine trace is either already in coarse list `w₀` or arises inside a used leaf's decomposition trace.",
+        "`HiddenOK.of_expand`: from fine ∀, restrict to coarse sub-traces.",
+        "`HiddenOK.expand_of`: from coarse ∀ + leaf ∀, chase `h` by case split.",
+      ],
+      analogy: "Span parenting in Jaeger: child spans nest under the RPC span or inside callee services — decompose tells you which.",
+      notes: "Capability lift is existential — only needs lift, not decompose converse.",
+    }),
+    counterexample({
+      title: "Counterexample: why `HiddenOK.expand_of` is one-way",
+      ref: "TappedExpand.lean L163-193; README",
+      cards: [
+        { tag: "DEAD BEHAVIOUR", h: "Rail spec admits unused overlap", b: "Inner rail tuple might violate `P` on a configuration the whole never assembles.", color: C.orange },
+        { tag: "WHOLE OK", h: "Coarse HiddenOK still passes", b: "Only realizable fine traces matter; dead specs do not surface at whole level.", color: C.green },
+        { tag: "NO IFF", h: "Stronger leaf check", b: "`expand_of` demands decomposition HiddenOK — sufficient, not necessary. Documented limit.", color: C.red },
+      ],
+      analogy: "Unit tests on a helper with inputs the API never sends — failing test does not imply production bug.",
+      notes: "Contrast with `CanHide.expand_of_coarse` where ∃ only needs one lifted witness.",
+    }),
+    rosetta(
+      [
+        ["TAssign / evalTL", "Leaves carry traces", "Passing trace context into primitives before fold"],
+        ["Sim / lift", "`evalT_lift`", "Coarse trace embeds in fine — regression suite carries over"],
+        ["Decompose", "`evalT_decompose`", "Account for every span's origin — audit trail"],
+        ["Expand transfer", "`HiddenOK.of_expand`", "Prove at fine level, inherit at contract level"],
+      ],
+      "TappedExpand.lean",
+    ),
+    leanTour({
+      file: "TappedExpand.lean",
+      check: "Asm.evalTL_expand",
+      edit: "-- break one connect case in evalTL_expand proof",
+      breakMsg: "evalTL_expand or dependent HiddenOK lemma fails",
+      ref: "TappedExpand.lean L50-66",
+    }),
+    exercises({
+      paper: [
+        "Draw coarse vs fine trace for one extension behaviour after expanding innerHalf.",
+        "When proving HiddenOK at fine level, which lemmas fire first — of_leaves, expand_of, or of_expand?",
+      ],
+      lean: [
+        "Trace `HiddenOK.of_expand` application in `extension_hidden_slide` (Modes.lean).",
+      ],
+      ref: "TappedExpand.lean; Modes.lean",
+    }),
   ],
 };
 
 // ------------------------------------------------------------------- Modes
 const modes = {
   id: "Modes", file: "Modes.lean", lines: 431, part: "F",
+  openEdge: "Reachability still uses abstract lock counts and move guards — not assembled with as-built tolerances per individual `Mode.Holds` (roadmap).",
   question: "For each operating mode, what must be true of the hidden joints, what must be possible, and is it exact?",
   slides: [
     {
@@ -560,6 +829,160 @@ const modes = {
       notes:
         "`Dshort` is the justification for capabilities. It passes every safety-style requirement (overlap is always large) and yet is useless as an extension ladder: it hardly extends. Only the existential requirement 'can reach an overlap of at most 1000' finds that. These negative tests exist only because the iff theorems make the checks exact in both directions.",
     },
+    theoremCards(
+      "Headline theorems: exact iff on hidden joints and the three-mode bundle",
+      [
+        { tag: "EXACT ∀", h: "`extension_hidden_iff` / `_fine`", b: "Hidden overlap constraint ↔ arithmetic over every pin hole (`overlapAt k`).", color: C.blue },
+        { tag: "EXACT ∀", h: "`stowed_hidden_iff` / `aframe_hidden_iff`", b: "Stowed length + fold; hinge angle at detents — same witness pattern.", color: C.teal },
+        { tag: "EXACT ∃", h: "`extension_canHide_iff` / `aframe_canHide_iff`", b: "From De Morgan + hidden iff — capability reduces to ∃ over holes/detents.", color: C.orange },
+        { tag: "BUNDLE", h: "`modes_hold` / `modes_hold_D0`", b: "Eight arithmetic hypotheses discharge all three `Mode.Holds` cases for concrete `D0`.", color: C.green },
+      ],
+      "Modes.lean L163-397",
+      "The regression suite: sound and complete checks, then one green build for the reference design.",
+      "Highlight `Dshort_meets_overlap_constraint` + `Dshort_not_extendable` as the capability tooth."
+    ),
+    proofSketch({
+      title: "Deep dive: `Mode.Holds` — every conjunct in the release gate",
+      ref: "Modes.lean L355-375",
+      code: [
+        "def Mode.Holds D R : Mode → Prop",
+        "  | .stowed =>",
+        "      Realisable (fine stowed assembly) ∧",
+        "      HiddenOK stowedClosed (stowP maxStowed maxFold)",
+        "  | .extended =>",
+        "      Satisfies halves (Slide.req minOverlap) ∧",
+        "      Realisable extensionClosed ∧",
+        "      HiddenOK (slideP minOverlap≤·) ∧",
+        "      CanHide (slideQ ·≤ reachOverlap)",
+        "  | .aFrame =>",
+        "      Satisfies halves (Hinge.req) ∧",
+        "      Realisable aframeClosed ∧",
+        "      HiddenOK (hingeP Ok angle) ∧",
+        "      CanHide (hingeQ Ok work range)",
+      ],
+      steps: [
+        "**Stowed:** only non-vacuity + hidden joint constraint (no open-interface slice, no capability).",
+        "**Extended:** open slide contract on halves **and** closed overlap on every extension behaviour **and** reachability to a short overlap.",
+        "**A-frame:** hinge contract on open halves **and** closed angle ∀ **and** ∃ lockable working angle.",
+        "Fine assemblies use `.expand Comp.decomp` throughout — arithmetic proved at coarse, transferred by TappedExpand.",
+      ],
+      analogy: "CI matrix per profile: stowed = packaging check; extended = safety + feature reach; A-frame = angle band + lockability.",
+      notes: "Walk the abbreviations slideP/slideQ/stowP on the whiteboard if time. Every conjunct is a theorem elsewhere — Modes is orchestration.",
+    }),
+    proofSketch({
+      title: "Proof sketch: `modes_hold` — eight arithmetic hypotheses, one case split per mode",
+      ref: "Modes.lean L377-393",
+      code: [
+        "theorem modes_hold D R",
+        "  (hk : 0 < holes) (hj : 0 < detents)",
+        "  (hs : ∀ k, minOverlap ≤ overlapAt k)",
+        "  (hst : stowedLength ≤ maxStowed) (hf : foldAngle ≤ maxFold)",
+        "  (hh : ∀ j, Ok min max (angleAt j))",
+        "  (hr : ∃ k, overlapAt k ≤ reachOverlap)",
+        "  (hw : ∃ j, Ok workLo workHi (angleAt j)) (m) :",
+        "  Mode.Holds D R m",
+      ],
+      steps: [
+        "Case `m` on the three modes — each goal is a tuple built from earlier lemmas.",
+        "Stowed: `realisable_stowed_fine` + `stowed_hidden` using `hst`, `hf`.",
+        "Extended: `Slide.fine_satisfies` (`hs`), realisability (`hk`), `extension_hidden_slide` (`hs`), `extension_canHide_iff.mpr hr`.",
+        "A-frame: parallel hinge lemmas with `hh`, `hj`, `hw`.",
+        "No new calculation inside Modes — only `rw`/`exact` wiring.",
+      ],
+      analogy: "Release script that only calls existing smoke tests — the script length is short because the tests are real.",
+      notes: "Facilitator: name each hypothesis on a sticky note. Audience maps each to a physical design parameter.",
+    }),
+    proofSketch({
+      title: "From `modes_hold` to `modes_hold_D0`: discharge by `decide` / `omega`",
+      ref: "Modes.lean L395-397",
+      code: [
+        "theorem modes_hold_D0 (m : Mode) :",
+        "  Mode.Holds D0 R0 m :=",
+        "  modes_hold D0 R0",
+        "    (by decide) (by decide)     -- positive counts",
+        "    Slide.s0_arith",
+        "    (by decide) (by decide)     -- stowed length, fold",
+        "    Hinge.h0_arith",
+        "    (by decide) (by decide) m   -- reach + work angle witnesses",
+      ],
+      steps: [
+        "`hk`, `hj`: hole and detent counts positive for `D0` — finite proof.",
+        "`hs`: `Slide.s0_arith` — every overlap above `minOverlap`.",
+        "`hst`, `hf`: numeric comparisons on `D0` slide and hinge parameters.",
+        "`hh`: `Hinge.h0_arith` — detent angles in allowed band.",
+        "`hr`, `hw`: exhibit witness indices for reach overlap and work angle — `decide` finds them.",
+      ],
+      analogy: "Pinned dependency versions in CI: once numbers are fixed, the gate is fully automated — no manual tolerance judgement.",
+      notes: "Headline theorem for the whole ladder model. Zero `sorry`. If any design parameter changes, one of these obligations breaks first.",
+    }),
+    {
+      depth: true,
+      layout: "compare",
+      title: "Why `Dshort` needs capability: constraint-only CI is blind to 'cannot extend far enough'",
+      ref: "Modes.lean L417-429",
+      left: {
+        h: "Constraint path (`HiddenOK`)",
+        color: C.blue,
+        pts: [
+          "Pitch 100 mm ⇒ every overlap between 1900 and 2400 mm.",
+          "`Dshort_meets_overlap_constraint`: all ≥ `minOverlap` (500) — **passes**.",
+          "This is pure ∀ safety on hidden joints.",
+        ],
+      },
+      right: {
+        h: "Capability path (`CanHide`)",
+        color: C.orange,
+        pts: [
+          "Need ∃ hole with overlap ≤ 1000 (`reachOverlap`).",
+          "Minimum overlap on `Dshort` is still > 1000 — **fails**.",
+          "`Dshort_not_extendable` — proved by `rw [extension_canHide_iff]; decide`.",
+        ],
+      },
+      mid: "⇒",
+      analogy: "Load test vs uptime monitor: all requests succeed (safety) but peak throughput never hits the SLA (capability).",
+      notes: "Best negative test in the model. Use after ∀/∃ slides. Emphasise exact iff: without `extension_canHide_iff` the failure would be anecdotal.",
+    },
+    counterexample({
+      title: "Negative test gallery: three broken designs, three different failure modes",
+      ref: "Modes.lean L399-429",
+      cards: [
+        { tag: "DLONG", h: "`Dlong_not_stowable`", b: "Half length 3000 > max stowed 2500 — stowed `HiddenOK` fails via `stowed_hidden_iff`.", color: C.red },
+        { tag: "DSTIFF", h: "`Dstiff_not_stowable`", b: "Fold angle 24° > 5° limit — same iff route, hinge parameter.", color: C.red },
+        { tag: "DSHORT", h: "`Dshort_not_extendable`", b: "Safety green, capability red — the design you ship by mistake if you only test constraints.", color: C.orange },
+      ],
+      analogy: "Mutation testing catalogue: each mutant targets a different assertion in the gate.",
+      notes: "Live demo optional: `#check Dshort_not_extendable` and compare with `Dshort_meets_overlap_constraint`.",
+    }),
+    rosetta(
+      [
+        ["Mode profile", "`Mode.Holds D R m`", "Acceptance criteria bundle for extended / A-frame / stowed"],
+        ["Exact hidden check", "`stowed_hidden_iff`, `extension_hidden_iff`", "Fixture tables keyed by hole/detent index"],
+        ["Exact capability", "`extension_canHide_iff`", "∃ row in table satisfying reach predicate"],
+        ["Reference design", "`D0`, `modes_hold_D0`", "Golden master build — all profiles green"],
+      ],
+      "Modes.lean; summary",
+      "Rosetta for the worked example deck — engineers can teach Modes with this column alone."
+    ),
+    leanTour({
+      file: "Modes.lean",
+      check: "modes_hold_D0",
+      edit: "-- in Slide.s0 or R0: change minOverlap, reachOverlap, or D0 pitch",
+      breakMsg: "modes_hold_D0 or extension_canHide witness fails",
+      ref: "Modes.lean L395-397",
+      notes: "Recommended live break: lower `reachOverlap` until `D0` fails `hr` witness; or import `Dshort` parameters into a copy of `D0`.",
+    }),
+    exercises({
+      paper: [
+        "Write a `HiddenOK`-style predicate (English + which ports/hidden values) for: 'in extended mode, no hidden overlap below 500 mm'.",
+        "Which iff theorem would you use to prove it is exact? Which capability would you pair for 'can stow at max length'?",
+      ],
+      lean: [
+        "Discharge one `by decide` obligation in `modes_hold_D0` for a variant design (e.g. change `holes` by 1).",
+        "Prove `¬ Mode.Holds Dlong R0 .stowed` using `Dlong_not_stowable` and the definition of `Mode.Holds`.",
+      ],
+      ref: "Modes.lean; workshop",
+      notes: "Paper first. Lean optional: keep copies in a scratch file, not main tree, unless facilitator wants a PR.",
+    }),
   ],
 };
 
